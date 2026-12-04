@@ -276,6 +276,16 @@ def write_app_build_gradle(
     test_build_type_line = (
         f"    testBuildType '{test_build_type}'\n" if test_build_type else ""
     )
+    manifest_placeholders = (
+        "        manifestPlaceholders = ["
+        + ", ".join(
+            f"{_groovy_str(key)}: {_groovy_str(value)}"
+            for key, value in sorted(android.manifest.placeholders.items())
+        )
+        + "]\n"
+        if android.manifest.placeholders
+        else ""
+    )
 
     lint_checks = ", ".join(f"'{check}'" for check in policy.LINT_CHECKS)
     merged_manifest_name = MERGED_MANIFEST_RELPATH.name
@@ -299,6 +309,7 @@ android {{
         versionCode {version_code}
         versionName '{version.value}'
         multiDexEnabled {multidex}
+        {manifest_placeholders}
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {{ abiFilters {abis_filter} }}
         externalNativeBuild {{

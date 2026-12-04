@@ -905,6 +905,27 @@ class TestWriteAppBuildGradleVariants:
         )
         assert expected in (tmp_path / "app" / "build.gradle").read_text()
 
+    def test_manifest_placeholders_reach_gradle(self, tmp_path):
+        config, android = _android(
+            "[tool.kivy.android.manifest.placeholders]\n"
+            "MAPS_API_KEY = 'AIza...'\n"
+            'authority = "app\'s.authority"\n'
+        )
+        write_app_build_gradle(
+            tmp_path,
+            config,
+            android,
+            project_root=tmp_path,
+            python_version="3.14.6",
+            runtime_root=tmp_path / "rt",
+            staged_libs=[],
+        )
+        text = (tmp_path / "app" / "build.gradle").read_text()
+        assert (
+            "manifestPlaceholders = ['MAPS_API_KEY': 'AIza...', "
+            "'authority': 'app\\'s.authority']"
+        ) in text
+
     def test_lint_runs_only_the_curated_subset_as_fatal(self, tmp_path):
         """checkOnly narrows the run and `fatal` promotes exactly those, so a
         future Lint's new checks can never block someone's release."""
