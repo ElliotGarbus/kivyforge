@@ -1,5 +1,23 @@
 # Changelog
 
+## [Unreleased]
+
+### Android: manifest placeholders reach library manifests
+
+- **Fixed:** `[tool.kivy.android.manifest.placeholders]` is now written to the
+  generated `app/build.gradle` as `manifestPlaceholders`. Until now it was
+  applied only to the project's own `extra_*_xml` fragments, so a library
+  whose manifest needs a placeholder from the app (AppAuth's
+  `appAuthRedirectScheme`, Auth0's `auth0Domain`) failed the Gradle build, or
+  shipped the literal `${...}`, even when the placeholder was declared.
+- **Changed:** the `applicationId` and `packageName` placeholders are now
+  refused with a config error. Both always resolve to
+  `[tool.kivy.android].package`, and now that placeholders reach Gradle, the
+  Android Gradle plugin would otherwise fail the build with
+  `Multiple entries with same key`.
+- **Migration:** remove an `applicationId` or `packageName` entry from
+  `[tool.kivy.android.manifest.placeholders]`. Nothing else changes.
+
 ## [v0.1.3](https://github.com/ElliotGarbus/kivyforge/tree/v0.1.3) - 2026-11-19
 
 ### Android: R8 keep rules with `[tool.kivy.android.proguard]`
