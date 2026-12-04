@@ -1,4 +1,4 @@
 # SHA-256 of vendored Windows binaries (kivyforge).
 # Regenerate the launcher with: python -m kivyforge.platforms.windows.launcher.build_launcher build
-220c6498339172b0c837a4be03cc568f3e55189d6b9d5fe335615d3b2bbeebb2  launcher-amd64.exe
+8f2886640bfa7cdaa28533c685fbdf3021e52679216d4cc7c4d98426bbeec9c7  launcher-amd64.exe
 3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a  rcedit-x64.exe

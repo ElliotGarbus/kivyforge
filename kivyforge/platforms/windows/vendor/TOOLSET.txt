@@ -1,5 +1,5 @@
 # MSVC VCTOOLSVERSION + Windows SDK used to build launcher-amd64.exe.
 # Re-vendor via the `revendor_launcher` CI workflow when either drifts.
-14.51.36231
+14.52.37025
 10.0.26100.0
-inputs: 3c90a934ed69c176f019963a148e7a03d662ada8a036c6f016e27e02cd6f7974
+inputs: 70a0981774d71acbb39f7548ddf9244848b8dafc85c6a90dc00414b1910a5473
