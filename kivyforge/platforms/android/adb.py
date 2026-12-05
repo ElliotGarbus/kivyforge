@@ -358,7 +358,28 @@ def install_apk(serial: str, apk: Path) -> None:
 
 
 def launch(serial: str, package: str, activity: str) -> None:
-    adb("shell", "am", "start", "-n", f"{package}/{activity}", serial=serial)
+    """Start the app with the intent the home-screen launcher sends.
+
+    The action and category are what make a later tap on the app icon resume
+    the running activity. Android matches that tap against the task's root
+    intent; a bare ``-n`` component intent does not match ``MAIN``/
+    ``LAUNCHER``, so Android stacks a second ``PythonActivity`` in the task.
+    SDL allows one activity per process, so that second one finishes and
+    ``System.exit``s, and the app cold-starts instead of resuming, which
+    defeats any pause/resume testing done with ``run``.
+    """
+    adb(
+        "shell",
+        "am",
+        "start",
+        "-a",
+        "android.intent.action.MAIN",
+        "-c",
+        "android.intent.category.LAUNCHER",
+        "-n",
+        f"{package}/{activity}",
+        serial=serial,
+    )
 
 
 def force_stop(serial: str, package: str) -> None:
