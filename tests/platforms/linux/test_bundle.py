@@ -278,6 +278,55 @@ class TestBuildAppdir:
         # before the atomic swap-in).
         assert faked["validated"].name == "org.example.myapp.desktop"
 
+    def test_a_bundled_glib_warns_and_notes(self, tmp_path, faked, monkeypatch):
+        """A wheel that brings its own GLib would clash with the host's
+        GStreamer at run time: the build warns, names it, and goes on."""
+
+        def wheels_with_glib(packages, arch, lib, **k):
+            libs = lib / "somepkg.libs"
+            libs.mkdir(parents=True)
+            (libs / "libglib-2-1a2b3c4d.0.so.0").write_bytes(b"\x7fELF" + b"\0" * 60)
+
+        monkeypatch.setattr(bundle, "stage_wheels", wheels_with_glib)
+        lines: list[str] = []
+        notes: list[tuple] = []
+        appdir = bundle.build_appdir(
+            _config(),
+            _lock(),
+            _project(tmp_path),
+            staging_dir=tmp_path / "out",
+            echo=lines.append,
+            note=lambda code, msg, ctx=None: notes.append((code, msg, ctx)),
+        )
+        assert appdir.is_dir()
+        assert any(
+            "warning" in line
+            and "usr/lib/somepkg.libs/libglib-2-1a2b3c4d.0.so.0" in line
+            for line in lines
+        )
+        # The diagnostic's message stands alone: no dangling colon from the
+        # printed text's list.
+        assert notes == [
+            (
+                "KF-LINUX-HOST-LIBRARY-BUNDLED",
+                "the AppDir bundles 1 GLib/GStreamer library that must come "
+                "from the host",
+                {"libraries": "usr/lib/somepkg.libs/libglib-2-1a2b3c4d.0.so.0"},
+            )
+        ]
+
+    def test_a_clean_appdir_notes_nothing(self, tmp_path, faked):
+        notes: list[str] = []
+        bundle.build_appdir(
+            _config(),
+            _lock(),
+            _project(tmp_path),
+            staging_dir=tmp_path / "out",
+            echo=lambda *a: None,
+            note=lambda code, *a: notes.append(code),
+        )
+        assert "KF-LINUX-HOST-LIBRARY-BUNDLED" not in notes
+
     @pytest.mark.requires_posix
     def test_appdir_is_not_owner_only(self, tmp_path, faked):
         # Assembled in a mkdtemp tree (always 0700) and renamed into place.

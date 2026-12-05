@@ -39,6 +39,11 @@ from kivyforge.report.failures import reclassify
 
 from . import AppDirError
 from .desktop import validate_desktop_file, write_desktop_entry
+from .host_libs import (
+    bundled_host_libraries,
+    host_library_message,
+    host_library_summary,
+)
 from .icons import stage_icons
 from .launcher import build_apprun
 from .lock import LinuxLockfile
@@ -203,6 +208,19 @@ def build_appdir(
             )
 
         _copy_app_sources(config, project_root, work / "usr" / "app")
+
+        # After every staging step that can carry native code (runtime, wheels,
+        # native binaries, the app's own files). A warning, not a failure: the
+        # wheel that brought the library may need it, and an app that plays no
+        # video may never notice.
+        host_only = bundled_host_libraries(work)
+        if host_only:
+            echo(f"[stage] warning: {host_library_message(host_only)}")
+            note(
+                diagnostics.LINUX_HOST_LIBRARY_BUNDLED,
+                host_library_summary(host_only),
+                {"libraries": ", ".join(host_only)},
+            )
 
         compiler, strip_source = _resolve_byte_compile(
             config,
