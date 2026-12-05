@@ -565,15 +565,20 @@ needs = [
 # Kivy 0f23a55 (kivy#9491) raised iOS SDL3 from 3.4.2 to 3.4.20, which carries
 # SDL ca97578d7 and 2ee7eb621. kivy-mobile-wheels published that build as
 # 3.0.0.dev202611071844. mobile-geometry allows all three orientations and does
-# not track its lock, so a fresh lock picks the newest wheel. hello-kivy is
-# portrait-only, but tracks its lock as a gate example and still pins
-# dev202610251128 (SDL 3.4.2): its re-lock is the last step, and it is
-# committed only after its own Simulator run passes.
+# not track its lock, so a fresh lock picks the newest wheel -- but a lock left
+# over from an earlier run is "already in sync" with the unchanged pyproject and
+# keeps the old wheel, hence `--update`. The lock spells the name `Kivy`, hence
+# `grep -i`. Its safe-area overlay refreshes on `on_resize`: `on_rotate` fires
+# only when an app sets `Window.rotation`, never on a device turn. hello-kivy is
+# portrait-only and tracks its lock as a gate example; it was re-locked onto
+# dev202611071844 on 2026-12-05, so step 4 is now a launch check of that lock.
+# A rotation made while the app is in the background is a separate Kivy bug
+# with its own item, `ios-rotate-while-paused`.
 commands = [
-    "cd examples/mobile/mobile-geometry && kivyforge clean && kivyforge lock -p ios && grep -A1 '^name = \"kivy\"' pylock.ios.toml",
+    "cd examples/mobile/mobile-geometry && kivyforge clean && kivyforge lock -p ios --update && grep -i -A1 '^name = \"kivy\"' pylock.ios.toml",
     "cd examples/mobile/mobile-geometry && kivyforge run -p ios --destination '<an iOS 27 simulator>'",
     "cd examples/mobile/mobile-geometry && KIVYFORGE_TEAM_ID=<your team> kivyforge run -p ios --device",
-    "cd examples/mobile/hello-kivy && sed -i '' 's/kivy==3.0.0.dev202610251128/kivy==3.0.0.dev202611071844/' pyproject.toml && kivyforge clean && kivyforge lock -p ios && git diff --stat -- . && kivyforge run -p ios --destination '<an iOS 27 simulator>'",
+    "cd examples/mobile/hello-kivy && grep -i -A1 '^name = \"kivy\"' pylock.ios.toml && kivyforge run -p ios --destination '<an iOS 27 simulator>'",
 ]
 pass = [
     "The lock names `kivy` `3.0.0.dev202611071844` or later.",
@@ -581,14 +586,51 @@ pass = [
     "**Simulator**: quit the app, rotate the Simulator to landscape, launch it again from the Home screen. It opens filling the landscape screen.",
     "**Device**: the same rotations and the landscape launch, with the same result.",
     "No crash at any point, in particular no `ValueError: cannot convert float NaN to integer` from `glViewport` in the console when rotating back to portrait.",
-    "**hello-kivy**: the diff touches only `pyproject.toml` and `pylock.ios.toml`, and the app launches and renders on the iOS 27 Simulator. Commit both files.",
+    "**hello-kivy**: its committed lock names `kivy` `3.0.0.dev202611071844` or later, and the app launches and renders on the iOS 27 Simulator.",
 ]
 record = [
     "Simulator model and iOS version; iPhone model and iOS version.",
     "Xcode version.",
     "The `kivy` version from `mobile-geometry/pylock.ios.toml`.",
 ]
-previous = "never: issue #195 was found on an iOS 27.0 Simulator with the SDL 3.4.2 wheel (dev202610251128)"
+previous = "PASS 2026-12-04 on an iPhone 18 Pro Max, iOS 27.2.1, and an iPhone Air Simulator, iOS 27.0, with dev202611071844 (SDL 3.4.20); issue #195 was found on that Simulator with the SDL 3.4.2 wheel (dev202610251128): test-matrix section 7"
+
+[[item]]
+id = "ios-rotate-while-paused"
+title = "iOS 27.2: a rotation made while a Kivy 3 app is in the background is applied when it resumes (kivy#9589)"
+status = "blocked"
+blocked_on = "kivy#9589 merged, and a kivy-mobile-wheels iOS build that contains it"
+hosts = ["macos"]
+target = "iOS 27.2 device `arm64` (`mobile-geometry`)"
+tier = "T5"
+needs = [
+    "An iPhone on iOS 27.2 or later, paired with this Mac, unlocked, in hand, with rotation lock off. The Simulator does not reproduce it.",
+    "An Apple ID signed into Xcode whose team is passed in `KIVYFORGE_TEAM_ID`.",
+    "The network for the lock: Kivy's wheel comes from kivy-mobile-wheels.",
+]
+# Found 2026-12-04 while running ios-27-rotation. Kivy's SDL3 window runs a pause
+# loop on mobile that discards every event until "did enter foreground". On an
+# iPhone with iOS 27.2.1 the resize for the new orientation arrives before that
+# event, so it is discarded and Window.size stays portrait until the next turn.
+# The iOS 27.0 Simulator sends the resize after it, so it never shows the bug.
+# Android does not use that loop and is unaffected. kivy#9589 reads the size
+# back from SDL when the pause ends. Set status to "runnable" once a wheel with
+# it is published, and put that wheel's version in step 1.
+commands = [
+    "cd examples/mobile/mobile-geometry && kivyforge clean && kivyforge lock -p ios --update && grep -i -A1 '^name = \"kivy\"' pylock.ios.toml",
+    "cd examples/mobile/mobile-geometry && KIVYFORGE_TEAM_ID=<your team> kivyforge run -p ios --device",
+]
+pass = [
+    "The lock names a `kivy` build that contains kivy#9589.",
+    "With the app open in portrait, swipe up to go Home, turn the phone to landscape, and tap the app's icon. Within a second it fills the landscape screen and the safe-area values read left/right, with no rotation needed.",
+    "The same from landscape to portrait.",
+    "Three passes in a row, with no crash and no `NaN` error in the log.",
+]
+record = [
+    "iPhone model and iOS version.",
+    "The `kivy` version from `mobile-geometry/pylock.ios.toml`.",
+]
+previous = "FAIL 2026-12-04 on an iPhone 18 Pro Max, iOS 27.2.1, with dev202611071844: Window.size stayed portrait after resuming in landscape; the kivy#9589 logic, applied as an app-level patch, passed three times in a row: test-matrix section 7"
 
 [[item]]
 id = "macos-notarize"

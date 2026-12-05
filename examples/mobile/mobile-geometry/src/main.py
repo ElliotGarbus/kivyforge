@@ -77,8 +77,10 @@ class MobileGeometryApp(App):
         # Live keyboard height via subscription.
         subscribe_keyboard_height(self._on_keyboard_height)
 
-        # Refresh safe area after each rotation.
-        Window.bind(on_rotate=self._on_rotate)
+        # Refresh safe area after each rotation. A device rotation reaches
+        # Kivy as a resize: on_rotate fires only when the app sets
+        # Window.rotation itself, so binding it alone never refreshes.
+        Window.bind(on_resize=self._on_resize)
 
     # ------------------------------------------------------------------
     # Callbacks
@@ -95,7 +97,7 @@ class MobileGeometryApp(App):
         # A phone keyboard covers well under half the window.
         self.kb_bar_width = min(1.0, height / (Window.height / 2))
 
-    def _on_rotate(self, window, rotation) -> None:
+    def _on_resize(self, window, width, height) -> None:
         # UIKit updates safeAreaInsets asynchronously — defer one frame.
         Clock.schedule_once(lambda dt: self._refresh_safe_area(), 0)
 
