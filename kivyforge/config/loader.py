@@ -3125,6 +3125,23 @@ def _parse_android_manifest(
             "string -> string",
             key_path="tool.kivy.android.manifest.placeholders",
         )
+    # These placeholders reach the manifest merger through manifestPlaceholders,
+    # and AGP fills applicationId and packageName from the package itself: an
+    # entry with either name fails processDebugMainManifest with an opaque
+    # "Multiple entries with same key" (AGP 8.10, checked 2026-12-04). Refused
+    # here with a message that names the field to change instead.
+    reserved_placeholders = sorted(
+        set(placeholders_raw) & {"applicationId", "packageName"}
+    )
+    if reserved_placeholders:
+        raise ConfigError(
+            "[tool.kivy.android.manifest].placeholders sets reserved "
+            f"placeholder(s): {reserved_placeholders}",
+            key_path="tool.kivy.android.manifest.placeholders",
+            line=finder.line("placeholders"),
+            hint="${applicationId} and ${packageName} always resolve to "
+            "[tool.kivy.android].package; change that instead.",
+        )
 
     allow_exported_raw = table.get("allow_exported", [])
     if not isinstance(allow_exported_raw, list) or not all(

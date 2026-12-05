@@ -221,6 +221,22 @@ class TestRuleRejections:
                 "list of\\s+non-empty component class names",
             ),
             (
+                "placeholder-application-id-reserved",
+                [
+                    "[tool.kivy.android.manifest.placeholders]",
+                    'applicationId = "org.other"',
+                ],
+                "reserved\\s+placeholder",
+            ),
+            (
+                "placeholder-package-name-reserved",
+                [
+                    "[tool.kivy.android.manifest.placeholders]",
+                    'packageName = "org.other"',
+                ],
+                "reserved\\s+placeholder",
+            ),
+            (
                 "rule19-bad-tristate",
                 ["[tool.kivy.android.build_settings]", 'byte_compile = "always"'],
                 'bool or the\\s+string "release"',

@@ -84,8 +84,19 @@ def write_settings_gradle(dest: Path, android: AndroidConfig | None = None) -> N
 
 
 def _groovy_str(value: str) -> str:
-    """A single-quoted Groovy string literal."""
-    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    """A single-quoted Groovy string literal.
+
+    A raw line break is a syntax error inside ``'...'``, and TOML strings can
+    carry one (``"a\\nb"``), so it is escaped along with the quote.
+    """
+    return (
+        "'"
+        + value.replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        + "'"
+    )
 
 
 def write_root_build_gradle(dest: Path, android: AndroidConfig) -> None:
@@ -309,8 +320,7 @@ android {{
         versionCode {version_code}
         versionName '{version.value}'
         multiDexEnabled {multidex}
-        {manifest_placeholders}
-        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+{manifest_placeholders}        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {{ abiFilters {abis_filter} }}
         externalNativeBuild {{
             cmake {{

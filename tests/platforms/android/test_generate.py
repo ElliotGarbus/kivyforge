@@ -921,10 +921,47 @@ class TestWriteAppBuildGradleVariants:
             staged_libs=[],
         )
         text = (tmp_path / "app" / "build.gradle").read_text()
+        # Inside defaultConfig, at its indentation, with no blank line around it.
         assert (
-            "manifestPlaceholders = ['MAPS_API_KEY': 'AIza...', "
-            "'authority': 'app\\'s.authority']"
+            "        multiDexEnabled true\n"
+            "        manifestPlaceholders = ['MAPS_API_KEY': 'AIza...', "
+            "'authority': 'app\\'s.authority']\n"
+            "        testInstrumentationRunner"
         ) in text
+
+    def test_no_placeholders_leaves_default_config_unchanged(self, tmp_path):
+        config, android = _android()
+        write_app_build_gradle(
+            tmp_path,
+            config,
+            android,
+            project_root=tmp_path,
+            python_version="3.14.6",
+            runtime_root=tmp_path / "rt",
+            staged_libs=[],
+        )
+        text = (tmp_path / "app" / "build.gradle").read_text()
+        assert "manifestPlaceholders" not in text
+        assert (
+            "        multiDexEnabled true\n        testInstrumentationRunner"
+        ) in text
+
+    def test_placeholder_line_breaks_are_escaped_for_groovy(self, tmp_path):
+        """A raw line break inside a '...' Groovy literal fails the build."""
+        config, android = _android(
+            '[tool.kivy.android.manifest.placeholders]\nnote = "a\\nb\\r\\nc"\n'
+        )
+        write_app_build_gradle(
+            tmp_path,
+            config,
+            android,
+            project_root=tmp_path,
+            python_version="3.14.6",
+            runtime_root=tmp_path / "rt",
+            staged_libs=[],
+        )
+        text = (tmp_path / "app" / "build.gradle").read_text()
+        assert "manifestPlaceholders = ['note': 'a\\nb\\r\\nc']\n" in text
 
     def test_lint_runs_only_the_curated_subset_as_fatal(self, tmp_path):
         """checkOnly narrows the run and `fatal` promotes exactly those, so a
