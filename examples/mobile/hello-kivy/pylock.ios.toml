@@ -20,7 +20,7 @@ hashes = { sha256 = "7ce71b6880181241cf7ac8697a2f1eb6a8bd9b429f7ad6d27b8db9ba5f1
 
 [[packages]]
 name = "Kivy"
-version = "3.0.0.dev202610251128"
+version = "3.0.0.dev202611071844"
 requires-python = ">=3.11"
 dependencies = [{ name = "Kivy-Garden" }, { name = "docutils" }, { name = "pygments" }, { name = "requests" }, { name = "filetype" }]
 index = "https://elliotgarbus.github.io/kivy-mobile-wheels/simple/"
@@ -29,14 +29,14 @@ index = "https://elliotgarbus.github.io/kivy-mobile-wheels/simple/"
 direct_requirement = true
 
 [[packages.wheels]]
-name = "kivy-3.0.0.dev202610251128-cp315-cp315-ios_13_0_arm64_iphoneos.whl"
-url = "https://github.com/ElliotGarbus/kivy-mobile-wheels/releases/download/kivy-ios-3.0.0.dev202610251128/kivy-3.0.0.dev202610251128-cp315-cp315-ios_13_0_arm64_iphoneos.whl"
-hashes = { sha256 = "b2986e676ed5dc8ead033427c6369f005b5ce8fb63332fb82ae896b11a764deb" }
+name = "kivy-3.0.0.dev202611071844-cp315-cp315-ios_13_0_arm64_iphoneos.whl"
+url = "https://github.com/ElliotGarbus/kivy-mobile-wheels/releases/download/kivy-ios-3.0.0.dev202611071844/kivy-3.0.0.dev202611071844-cp315-cp315-ios_13_0_arm64_iphoneos.whl"
+hashes = { sha256 = "6317d86e2b8a80727e7461c33a5d932a242292341db1d40f94d67fb99b734d38" }
 
 [[packages.wheels]]
-name = "kivy-3.0.0.dev202610251128-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl"
-url = "https://github.com/ElliotGarbus/kivy-mobile-wheels/releases/download/kivy-ios-3.0.0.dev202610251128/kivy-3.0.0.dev202610251128-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl"
-hashes = { sha256 = "49d530449e019d09046d3845a9b06ad8ff5fbe5ee7fc2778cfc22feeabd706ed" }
+name = "kivy-3.0.0.dev202611071844-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl"
+url = "https://github.com/ElliotGarbus/kivy-mobile-wheels/releases/download/kivy-ios-3.0.0.dev202611071844/kivy-3.0.0.dev202611071844-cp315-cp315-ios_13_0_arm64_iphonesimulator.whl"
+hashes = { sha256 = "241cf31b76984b8b04493f878ddcedbb7dfd5d3b1935d3fe64eaf50b4c1fb1b1" }
 
 [[packages]]
 name = "more-itertools"
@@ -54,9 +54,9 @@ hashes = { sha256 = "4b65538ae22f6fed0ce4874efd317463a7489796a0939fa66824dd54212
 
 [tool.kivyforge]
 schema_version = 1
-kivyforge_version = "3.0.0.dev1"
-generated_at = "2026-10-26T14:19:59Z"
-lock_inputs_sha256 = "a5d7980c351fced49dc8773ebd0c55bd742bb96c93ccf95a25c354023bdd1ee4"
+kivyforge_version = "0.1.4.dev12+g15283a34c"
+generated_at = "2026-12-05T14:19:15Z"
+lock_inputs_sha256 = "09bf728b4a612cd903af492c4622169a94d185334515eb9fdd57a815a93a95ca"
 tool_kivyforge_schema_version = 1
 
 [tool.kivyforge.python_xcframework]
