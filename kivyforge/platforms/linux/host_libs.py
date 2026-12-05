@@ -37,15 +37,24 @@ def bundled_host_libraries(appdir: Path) -> list[str]:
     return found
 
 
+def host_library_summary(libraries: list[str]) -> str:
+    """One self-contained sentence: the diagnostic's ``message``."""
+    count = len(libraries)
+    noun = "library" if count == 1 else "libraries"
+    return (
+        f"the AppDir bundles {count} GLib/GStreamer {noun} that must come from the host"
+    )
+
+
 def host_library_message(libraries: list[str]) -> str:
-    """The warning for :func:`bundled_host_libraries`'s result."""
+    """The printed warning for :func:`bundled_host_libraries`'s result."""
     listed = "\n".join(f"    {lib}" for lib in libraries)
     return (
-        "the AppDir bundles GLib/GStreamer libraries that must come from the "
-        f"host:\n{listed}\n"
+        f"{host_library_summary(libraries)}:\n{listed}\n"
         "  The host's GStreamer loads the host's GLib; a second copy in the "
         "bundle clashes with it, so video playback can fail at run time.\n"
-        "  Fix: the path names the wheel that brought it in; use a build of "
-        "that package without it, or drop the dependency if the app does not "
-        "need it."
+        "  Fix: the path says where it came from: a wheel's folder under "
+        "usr/lib, a [tool.kivy.linux.native.binaries] entry under usr/bin, or "
+        "the app's own files under usr/app. Remove it there, or use a build "
+        "of that package without it."
     )

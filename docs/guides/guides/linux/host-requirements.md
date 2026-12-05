@@ -55,10 +55,12 @@ lists:
 
 The host's GStreamer loads the host's GLib, so the AppImage must not carry
 GLib, GIO, GObject or GStreamer libraries either: a second copy clashes with
-the host's. kivyforge stages none of them, but a wheel can. When the AppDir
-holds one, `build` and `package` print a warning naming the file and the
-package folder it came from (diagnostic `KF-LINUX-HOST-LIBRARY-BUNDLED`), and
-the build carries on.
+the host's. kivyforge stages none of them, but a wheel or a native binary can.
+When the AppDir holds one, `build` and `package` print a warning naming each
+file (diagnostic `KF-LINUX-HOST-LIBRARY-BUNDLED`), and the build carries on.
+The path says where it came from: a wheel's folder under `usr/lib`, a
+`[tool.kivy.linux.native.binaries]` entry under `usr/bin`, or the app's own
+files under `usr/app`.
 
 ## The glibc floor
 

@@ -27,10 +27,11 @@
   and lists the Debian-family and Fedora packages to install. A warning, not a
   failure: only apps that play video need it.
 - **Added:** `build` and `package` warn when the AppDir holds a GLib, GIO,
-  GObject or GStreamer library, which a wheel can bring in. The host's
-  GStreamer loads the host's GLib, and a second copy in the bundle clashes
-  with it. The warning names each file and the package folder it came from;
-  under `--json` it is `KF-LINUX-HOST-LIBRARY-BUNDLED`. The build carries on.
+  GObject or GStreamer library, which a wheel or a native binary can bring
+  in. The host's GStreamer loads the host's GLib, and a second copy in the
+  bundle clashes with it. The warning names each file, whose path shows where
+  it came from; under `--json` it is `KF-LINUX-HOST-LIBRARY-BUNDLED`. The
+  build carries on.
 - **Docs:** [Meet the Linux host requirements](docs/guides/guides/linux/host-requirements.md#video-and-gstreamer)
   has a "Video and GStreamer" section.
 - **Migration:** none needed.

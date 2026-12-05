@@ -39,7 +39,11 @@ from kivyforge.report.failures import reclassify
 
 from . import AppDirError
 from .desktop import validate_desktop_file, write_desktop_entry
-from .host_libs import bundled_host_libraries, host_library_message
+from .host_libs import (
+    bundled_host_libraries,
+    host_library_message,
+    host_library_summary,
+)
 from .icons import stage_icons
 from .launcher import build_apprun
 from .lock import LinuxLockfile
@@ -211,11 +215,10 @@ def build_appdir(
         # video may never notice.
         host_only = bundled_host_libraries(work)
         if host_only:
-            message = host_library_message(host_only)
-            echo(f"[stage] warning: {message}")
+            echo(f"[stage] warning: {host_library_message(host_only)}")
             note(
                 diagnostics.LINUX_HOST_LIBRARY_BUNDLED,
-                message.splitlines()[0],
+                host_library_summary(host_only),
                 {"libraries": ", ".join(host_only)},
             )
 

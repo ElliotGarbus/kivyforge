@@ -7,6 +7,7 @@ import pytest
 from kivyforge.platforms.linux.host_libs import (
     bundled_host_libraries,
     host_library_message,
+    host_library_summary,
 )
 
 _ELF = b"\x7fELF\x02\x01\x01" + b"\x00" * 57
@@ -83,3 +84,13 @@ def test_message_lists_every_library_and_a_fix():
     assert "usr/lib/a.libs/libglib-2.0.so.0" in msg
     assert "usr/lib/libgst.so" in msg
     assert "Fix:" in msg
+    # The source can be a wheel, a native binary or the app, not only a wheel.
+    assert "usr/bin" in msg and "usr/app" in msg
+
+
+def test_summary_counts_and_has_no_trailing_colon():
+    one = host_library_summary(["usr/bin/libglib-2.0.so.0"])
+    two = host_library_summary(["a", "b"])
+    assert one.endswith("1 GLib/GStreamer library that must come from the host")
+    assert "2 GLib/GStreamer libraries" in two
+    assert not one.endswith(":")

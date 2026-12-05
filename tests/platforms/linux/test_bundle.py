@@ -296,7 +296,7 @@ class TestBuildAppdir:
             _project(tmp_path),
             staging_dir=tmp_path / "out",
             echo=lines.append,
-            note=lambda code, msg, ctx=None: notes.append((code, ctx)),
+            note=lambda code, msg, ctx=None: notes.append((code, msg, ctx)),
         )
         assert appdir.is_dir()
         assert any(
@@ -304,9 +304,13 @@ class TestBuildAppdir:
             and "usr/lib/somepkg.libs/libglib-2-1a2b3c4d.0.so.0" in line
             for line in lines
         )
+        # The diagnostic's message stands alone: no dangling colon from the
+        # printed text's list.
         assert notes == [
             (
                 "KF-LINUX-HOST-LIBRARY-BUNDLED",
+                "the AppDir bundles 1 GLib/GStreamer library that must come "
+                "from the host",
                 {"libraries": "usr/lib/somepkg.libs/libglib-2-1a2b3c4d.0.so.0"},
             )
         ]

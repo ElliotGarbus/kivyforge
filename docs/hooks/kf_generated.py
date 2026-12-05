@@ -299,8 +299,9 @@ _DIAGNOSTIC = {
         "Linux: the AppDir holds a GLib, GIO, GObject or GStreamer library, "
         "most likely brought in by a wheel. The host's GStreamer loads the "
         "host's GLib, so a second copy in the bundle can break video playback.",
-        "Use a build of the package that brought it without it, or drop the "
-        "dependency; `context` names the `libraries`.",
+        "Remove it where its path says it came from (a wheel under `usr/lib`, "
+        "a native binary under `usr/bin`, the app under `usr/app`), or use a "
+        "build of that package without it; `context` names the `libraries`.",
     ),
     "KF-VERSION-UNRESOLVED": (
         "error",
