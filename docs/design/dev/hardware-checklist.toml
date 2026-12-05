@@ -550,6 +550,47 @@ record = [
 previous = "PASS 2026-11-01 on an iPhone 18 Pro Max, iOS 27.0.1, read through Rubicon-ObjC: test-matrix section 7"
 
 [[item]]
+id = "ios-27-rotation"
+title = "iOS 27: a Kivy 3 app follows rotation with the SDL 3.4.20 wheel, and hello-kivy is re-locked onto it (issue #195)"
+status = "runnable"
+hosts = ["macos"]
+target = "iOS 27 Simulator + device `arm64` (`mobile-geometry`, `hello-kivy`)"
+tier = "T4 + T5"
+needs = [
+    "Xcode with an iOS 27 Simulator runtime (`kivyforge run -p ios --list-devices` shows one).",
+    "An iPhone on iOS 27, paired with this Mac and listed by `xcrun devicectl list devices`, unlocked, in hand, with rotation lock off.",
+    "An Apple ID signed into Xcode whose team is passed in `KIVYFORGE_TEAM_ID`.",
+    "The network for the lock: Kivy's wheel comes from kivy-mobile-wheels.",
+]
+# Kivy 0f23a55 (kivy#9491) raised iOS SDL3 from 3.4.2 to 3.4.20, which carries
+# SDL ca97578d7 and 2ee7eb621. kivy-mobile-wheels published that build as
+# 3.0.0.dev202611071844. mobile-geometry allows all three orientations and does
+# not track its lock, so a fresh lock picks the newest wheel. hello-kivy is
+# portrait-only, but tracks its lock as a gate example and still pins
+# dev202610251128 (SDL 3.4.2): its re-lock is the last step, and it is
+# committed only after its own Simulator run passes.
+commands = [
+    "cd examples/mobile/mobile-geometry && kivyforge clean && kivyforge lock -p ios && grep -A1 '^name = \"kivy\"' pylock.ios.toml",
+    "cd examples/mobile/mobile-geometry && kivyforge run -p ios --destination '<an iOS 27 simulator>'",
+    "cd examples/mobile/mobile-geometry && KIVYFORGE_TEAM_ID=<your team> kivyforge run -p ios --device",
+    "cd examples/mobile/hello-kivy && sed -i '' 's/kivy==3.0.0.dev202610251128/kivy==3.0.0.dev202611071844/' pyproject.toml && kivyforge clean && kivyforge lock -p ios && git diff --stat -- . && kivyforge run -p ios --destination '<an iOS 27 simulator>'",
+]
+pass = [
+    "The lock names `kivy` `3.0.0.dev202611071844` or later.",
+    "**Simulator**, app running: rotate to landscape (Cmd+Right), back to portrait (Cmd+Left), then the other landscape. Each time the whole UI redraws to fill the screen, the safe-area overlay sits inside the screen edges, and nothing is drawn off screen or snaps back to portrait.",
+    "**Simulator**: quit the app, rotate the Simulator to landscape, launch it again from the Home screen. It opens filling the landscape screen.",
+    "**Device**: the same rotations and the landscape launch, with the same result.",
+    "No crash at any point, in particular no `ValueError: cannot convert float NaN to integer` from `glViewport` in the console when rotating back to portrait.",
+    "**hello-kivy**: the diff touches only `pyproject.toml` and `pylock.ios.toml`, and the app launches and renders on the iOS 27 Simulator. Commit both files.",
+]
+record = [
+    "Simulator model and iOS version; iPhone model and iOS version.",
+    "Xcode version.",
+    "The `kivy` version from `mobile-geometry/pylock.ios.toml`.",
+]
+previous = "never: issue #195 was found on an iOS 27.0 Simulator with the SDL 3.4.2 wheel (dev202610251128)"
+
+[[item]]
 id = "macos-notarize"
 title = "macOS: Developer ID signing, notarization and stapling"
 status = "runnable"
