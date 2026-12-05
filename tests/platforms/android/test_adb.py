@@ -521,6 +521,9 @@ class TestDeviceCommands:
         assert captured["kw"] == {"serial": "ABC123"}
 
     def test_launch(self, monkeypatch):
+        """The launcher's own MAIN/LAUNCHER intent, not a bare ``-n``: with a
+        bare component intent as the task's root, a later icon tap stacks a
+        second activity, which SDL answers by exiting the process."""
         captured = {}
         monkeypatch.setattr(
             adb_mod, "adb", lambda *a, **k: captured.update(args=a, kw=k)
@@ -530,6 +533,10 @@ class TestDeviceCommands:
             "shell",
             "am",
             "start",
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
             "-n",
             "org.example.app/.MainActivity",
         )

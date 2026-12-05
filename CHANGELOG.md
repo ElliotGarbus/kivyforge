@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Android: an icon tap after `run` resumes the app
+
+- **Fixed:** `kivyforge run -p android` now starts the app with the intent the
+  home-screen launcher uses (`am start -a android.intent.action.MAIN -c
+  android.intent.category.LAUNCHER -n ...`). Until now it sent a bare `-n`
+  component intent, so after going Home, a tap on the app icon did not match
+  the task's root intent: Android started a second activity, SDL (one activity
+  per process) exited, and the app cold-started instead of resuming. `run`
+  then reported that the app had exited. Pause/resume can now be tested with
+  `run`. Nothing to migrate.
+
 ### Android: manifest placeholders reach library manifests
 
 - **Fixed:** `[tool.kivy.android.manifest.placeholders]` is now written to the
