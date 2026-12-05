@@ -18,6 +18,23 @@
 - **Migration:** remove an `applicationId` or `packageName` entry from
   `[tool.kivy.android.manifest.placeholders]`. Nothing else changes.
 
+### Linux: GStreamer comes from the host, and so does GLib
+
+- **Added:** `kivyforge doctor -p linux` has a "GStreamer" check. Kivy 3
+  plays video with the host's GStreamer (1.22 or later), and an AppImage never
+  bundles it. The check warns when `ldconfig` cannot find
+  `libgstreamer-1.0.so.0`, `libgstapp-1.0.so.0` or `libgstvideo-1.0.so.0`,
+  and lists the Debian-family and Fedora packages to install. A warning, not a
+  failure: only apps that play video need it.
+- **Added:** `build` and `package` warn when the AppDir holds a GLib, GIO,
+  GObject or GStreamer library, which a wheel can bring in. The host's
+  GStreamer loads the host's GLib, and a second copy in the bundle clashes
+  with it. The warning names each file and the package folder it came from;
+  under `--json` it is `KF-LINUX-HOST-LIBRARY-BUNDLED`. The build carries on.
+- **Docs:** [Meet the Linux host requirements](docs/guides/guides/linux/host-requirements.md#video-and-gstreamer)
+  has a "Video and GStreamer" section.
+- **Migration:** none needed.
+
 ## [v0.1.3](https://github.com/ElliotGarbus/kivyforge/tree/v0.1.3) - 2026-11-19
 
 ### Android: R8 keep rules with `[tool.kivy.android.proguard]`

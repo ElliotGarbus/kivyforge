@@ -236,6 +236,15 @@ ANDROID_WHEEL_ARCH = "KF-ANDROID-WHEEL-ARCH"
 #: ``context`` names the ``library``, its ``distribution`` and the ``abi``.
 ANDROID_WHEEL_SUFFIX = "KF-ANDROID-WHEEL-SUFFIX"
 
+#: Linux: the AppDir bundles a library that must come from the host: GLib
+#: (``libglib-2.0``, ``libgio-2.0``, ``libgobject-2.0``, ``libgmodule-2.0``,
+#: ``libgthread-2.0``) or GStreamer (``libgst*``), most likely pulled in by a
+#: wheel. The host's GStreamer loads the host's GLib, and a second copy in the
+#: bundle clashes with it at run time. WARNING: the build goes on, since the
+#: wheel that brought it may need it. ``context`` names the ``libraries``
+#: (comma-separated paths inside the AppDir).
+LINUX_HOST_LIBRARY_BUNDLED = "KF-LINUX-HOST-LIBRARY-BUNDLED"
+
 #: A dynamic ``[project].version`` could not be resolved: pip exited non-zero
 #: preparing the project's metadata, or reported no version. One code for
 #: "unreachable index" and "not a git checkout" alike, because only pip's

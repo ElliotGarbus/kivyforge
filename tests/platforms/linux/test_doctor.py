@@ -108,6 +108,33 @@ class TestGlLibraries:
         assert "libGL.so.1" in r.detail
 
 
+_GST = {"libgstreamer-1.0.so.0", "libgstapp-1.0.so.0", "libgstvideo-1.0.so.0"}
+
+
+class TestGStreamer:
+    def test_pass_when_present(self):
+        r = L.check_gstreamer(FakeProbe(libraries={"libGL.so.1", *_GST}))
+        assert r.status is Status.PASS
+        assert "libgstreamer-1.0.so.0" in r.detail
+
+    def test_warn_not_fail_when_missing(self):
+        """Only apps that play video need it, so a missing GStreamer warns."""
+        r = L.check_gstreamer(FakeProbe(libraries={"libGL.so.1"}))
+        assert r.status is Status.WARN
+        assert "libgstreamer-1.0.so.0" in r.detail
+        assert "gstreamer1.0-plugins-good" in r.hint  # Debian family
+        assert "gstreamer1-plugins-bad-free" in r.hint  # Fedora
+
+    def test_names_only_what_is_missing(self):
+        r = L.check_gstreamer(FakeProbe(libraries=_GST - {"libgstvideo-1.0.so.0"}))
+        assert r.status is Status.WARN
+        assert r.detail.startswith("libgstvideo-1.0.so.0 not found")
+
+    def test_runs_without_a_project(self):
+        results = run_linux_checks(FakeProbe(host="Linux"), kivyforge_version="3.0.0")
+        assert any(r.name == "GStreamer" for r in results)
+
+
 class TestDisplaySession:
     def test_pass_with_session(self):
         assert L.check_display_session(FakeProbe()).status is Status.PASS
@@ -427,6 +454,7 @@ class TestRunner:
         assert {
             "Host is Linux",
             "GL libraries",
+            "GStreamer",
             "Display session",
             "glibc floor",
             "Architecture coverage",

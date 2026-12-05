@@ -20,14 +20,45 @@ glibc version, and how to run the app without a display or under WSL2.
 - **`libGL.so.1` and `libEGL.so.1`** for OpenGL. On Debian and Ubuntu, install
   `libgl1` and `libegl1`. On Fedora, install `mesa-libGL` and `mesa-libEGL`.
 - **An X11 or Wayland session** to open a window.
+- **GStreamer 1.22 or later**, only if the app plays video. See
+  [Video and GStreamer](#video-and-gstreamer).
 
 `musl` distributions such as Alpine are not supported: the bundled runtime is
 built against glibc and does not run there.
 
 Run `kivyforge doctor -p linux` on a Linux machine to check it. `doctor` warns
-when `ldconfig` cannot find `libGL.so.1` or `libEGL.so.1`, or when neither
-`DISPLAY` nor `WAYLAND_DISPLAY` is set. After you lock, it also prints the
-effective glibc floor.
+when `ldconfig` cannot find `libGL.so.1`, `libEGL.so.1` or the GStreamer
+libraries, or when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set. After you
+lock, it also prints the effective glibc floor.
+
+## Video and GStreamer
+
+Kivy 3 plays video with the host's GStreamer, version 1.22 or later (1.24 or
+later for the zero-copy GL path). The Kivy wheel contains no GStreamer, and an
+AppImage never bundles it. Without it, Kivy logs why and falls back to another
+video provider, or plays no video; nothing crashes. Apps that play no video
+don't need it.
+
+On a machine that runs a video app, install the packages
+[Kivy's Linux install guide](https://kivy.org/doc/master/installation/installation-linux.html)
+lists:
+
+- Debian, Ubuntu and Raspberry Pi OS: `gstreamer1.0-plugins-base`
+  `gstreamer1.0-plugins-good` `gstreamer1.0-plugins-bad` `gstreamer1.0-libav`
+  `gstreamer1.0-gl`.
+- Fedora: `gstreamer1-plugins-base` `gstreamer1-plugins-good`
+  `gstreamer1-plugins-bad-free` `gstreamer1-plugin-libav`. H.264 and some other
+  formats need RPM Fusion.
+
+`doctor -p linux` warns when `ldconfig` cannot find `libgstreamer-1.0.so.0`,
+`libgstapp-1.0.so.0` or `libgstvideo-1.0.so.0`.
+
+The host's GStreamer loads the host's GLib, so the AppImage must not carry
+GLib, GIO, GObject or GStreamer libraries either: a second copy clashes with
+the host's. kivyforge stages none of them, but a wheel can. When the AppDir
+holds one, `build` and `package` print a warning naming the file and the
+package folder it came from (diagnostic `KF-LINUX-HOST-LIBRARY-BUNDLED`), and
+the build carries on.
 
 ## The glibc floor
 

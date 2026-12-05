@@ -38,7 +38,7 @@ depend on the target:
 | iOS | Xcode and command-line tools, simulator runtimes, signing identity, provisioning profile and entitlements, icon, privacy manifests, host reachability |
 | macOS | `codesign`, signing identity and certificate type, notarization setup, architecture coverage, runtime floor, icon, native binaries, host reachability |
 | Windows | Long-path support, AppUserModelID, icon, native binaries, locked build output, `signtool` and signing certificate, host reachability |
-| Linux | GL libraries, display session, glibc floor, architecture coverage, icon, `.desktop` entry, native binaries, host reachability |
+| Linux | GL libraries, GStreamer, display session, glibc floor, architecture coverage, icon, `.desktop` entry, native binaries, host reachability |
 
 To skip the checks that need the network, pass `--offline`.
 

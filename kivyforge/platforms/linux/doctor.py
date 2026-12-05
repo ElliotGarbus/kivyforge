@@ -1,8 +1,8 @@
 """Linux-specific doctor checks (linux-spec).
 
 Reuses the platform-neutral checks (kivyforge version, app source dir) from
-``checks`` and adds the Linux environment (host libc, GL libraries, display
-session) and project checks (glibc floor, arch coverage, icon, generated
+``checks`` and adds the Linux environment (host libc, GL libraries, GStreamer,
+display session) and project checks (glibc floor, arch coverage, icon, generated
 ``.desktop`` validity, find_links, reachable hosts) over the
 ``pylock.linux.toml`` model. The reachable-hosts check also covers the pinned
 appimagetool / type2-runtime asset hosts, since packaging fetches them.
@@ -38,6 +38,15 @@ from .lock import (
 from .lock.runtime import DEFAULT_GLIBC_FLOOR
 
 _GL_LIBS = ("libGL.so.1", "libEGL.so.1")
+
+# What Kivy 3's gstplayer video provider loads from the host. An AppImage
+# never bundles GStreamer (issue #246): the wheel carries none, and a bundled
+# copy would bring its own GLib, which clashes with the host's.
+_GSTREAMER_LIBS = (
+    "libgstreamer-1.0.so.0",
+    "libgstapp-1.0.so.0",
+    "libgstvideo-1.0.so.0",
+)
 
 
 # ---- environment checks -------------------------------------------------
@@ -77,6 +86,31 @@ def check_gl_libraries(probe: Probe) -> CheckResult:
             "Fedora: mesa-libGL mesa-libEGL).",
         )
     return CheckResult("GL libraries", Status.PASS, ", ".join(_GL_LIBS))
+
+
+def check_gstreamer(probe: Probe) -> CheckResult:
+    """GStreamer on the host, for apps that play video.
+
+    WARN rather than FAIL: only video needs it, and without it Kivy logs why
+    and falls back to another provider or plays nothing; nothing crashes.
+    """
+    libs = probe.shared_libraries()
+    missing = [lib for lib in _GSTREAMER_LIBS if lib not in libs]
+    if missing:
+        return CheckResult(
+            "GStreamer",
+            Status.WARN,
+            f"{', '.join(missing)} not found by ldconfig; "
+            "only apps that play video need it",
+            hint="Kivy 3 plays video with the host's GStreamer 1.22 or newer; "
+            "an AppImage never bundles it. Debian/Ubuntu/Raspberry Pi OS: "
+            "gstreamer1.0-plugins-base gstreamer1.0-plugins-good "
+            "gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-gl. "
+            "Fedora: gstreamer1-plugins-base gstreamer1-plugins-good "
+            "gstreamer1-plugins-bad-free gstreamer1-plugin-libav (H.264 and "
+            "some other formats need RPM Fusion).",
+        )
+    return CheckResult("GStreamer", Status.PASS, ", ".join(_GSTREAMER_LIBS))
 
 
 def check_display_session(probe: Probe) -> CheckResult:
@@ -404,6 +438,7 @@ def run_linux_checks(
     results = [
         check_linux_host(probe),
         check_gl_libraries(probe),
+        check_gstreamer(probe),
         check_display_session(probe),
         C.check_kivyforge_version(probe, kivyforge_version, offline=offline),
     ]

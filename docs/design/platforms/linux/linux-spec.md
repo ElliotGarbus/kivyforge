@@ -522,6 +522,7 @@ packaging tools, out of kivyforge's scope.
 |-------|-------|-------------------|
 | Host is Linux (glibc) | environment | Linux host; WARN on a musl host (the PBS gnu runtime won't run there). |
 | GL libraries present | environment | `libGL.so.1` / `libEGL.so.1` findable (`ldconfig -p`); WARN with the host-contract message + distro package hints. |
+| GStreamer | environment | `libgstreamer-1.0.so.0`, `libgstapp-1.0.so.0`, `libgstvideo-1.0.so.0` findable (`ldconfig -p`); WARN (only video needs them) with the Debian-family and Fedora package lists. The installed version is not compared with the 1.22 floor. |
 | Display session | environment | `DISPLAY` / `WAYLAND_DISPLAY` set; WARN if headless with the `xvfb-run` hint. |
 | kivyforge version | environment | Self-version; warn if newer on PyPI (best-effort). |
 | App source directory | project | `[tool.kivy].app_dir` resolves to an existing directory. |
