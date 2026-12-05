@@ -1355,6 +1355,7 @@ this table and the TOML listing the same items.
 | `desktop-windows` | runnable | Windows | 2026-09-29: `verify-windows-examples.ps1` passed all three examples |
 | `desktop-macos` | runnable | macOS | 2026-09-30: `verify-desktop-examples.sh` passed all four examples on a MacBook Pro (M5 Pro), macOS 26.6.2 |
 | `desktop-linux` | runnable | Linux / WSL2 | 2026-09-28: `verify-desktop-examples.sh` passed all three examples on WSL2 (WSLg) |
+| `linux-video-appimage` | blocked | Linux / WSL2 | never: waits for a manylinux Kivy 3 wheel. The GStreamer `doctor` check and the bundled-GLib warning (#251) passed a real build on WSL2 on 2026-12-04 |
 | `pi5-appimage` | runnable | Linux build + Pi 5 | 2026-09-30: Dice Roller rendered on a Pi 5, cross-built on WSL2; first 2026-09-17 (roadmap item 4) |
 | `pi4-appimage` | no hardware | Linux build + Pi 4 | never: no Pi 4 available |
 | `store-play` | needs credentials | any host | never |

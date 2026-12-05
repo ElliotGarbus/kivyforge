@@ -753,6 +753,36 @@ pass = [
 ]
 
 [[item]]
+id = "linux-video-appimage"
+title = "Linux: an AppImage of a Kivy 3 app plays video through the host's GStreamer"
+status = "blocked"
+blocked_on = "A manylinux Kivy 3 wheel: until one is published, a Linux lock cannot resolve Kivy 3 (issue #246)."
+hosts = ["linux"]
+target = "Linux `x86_64` (video, host GStreamer)"
+tier = "T5"
+needs = [
+    "An X11 or Wayland session (WSLg works; record says whether this was WSL2).",
+    "GStreamer 1.22 or later from the packages in the Linux host-requirements guide, including the libav plugins for H.264.",
+    "Under WSL2, the project on the Linux filesystem (for example under ~), not /mnt/c.",
+    "A scratch Kivy 3 app whose root widget is `Video(source=\"clip.mp4\", state=\"play\")`, with a short H.264 `clip.mp4` in the app folder. Do not commit it.",
+]
+commands = [
+    "cd <the scratch app>",
+    "kivyforge doctor -p linux",
+    "kivyforge lock -p linux",
+    "kivyforge package -p linux",
+    "./dist/linux/<app>-*-x86_64.AppImage",
+]
+pass = [
+    "`doctor` reports GStreamer as PASS.",
+    "`package` prints no KF-LINUX-HOST-LIBRARY-BUNDLED warning.",
+    "The Kivy log shows `gstplayer` as the video provider.",
+    "The clip plays in the window.",
+]
+record = ["Distribution, GStreamer version (`gst-inspect-1.0 --version`), the Kivy wheel version, and whether this was WSL2."]
+previous = "issue #246: python-build-standalone loaded the host's GStreamer 1.26.2 on a Pi 5 and played DASH over HTTPS, outside an AppImage"
+
+[[item]]
 id = "pi5-appimage"
 title = "Raspberry Pi 5: an aarch64 AppImage cross-built on x86_64 runs on the Pi"
 status = "runnable"
