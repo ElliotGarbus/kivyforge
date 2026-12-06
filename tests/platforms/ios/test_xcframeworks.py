@@ -357,6 +357,7 @@ class TestSdlDefineLeavesWithSdl3:
         assert str(_defines(project, "Debug")).split() == [
             "$(inherited)",
             "KIVYFORGE_CONSOLE_STDIO=1",
+            "KIVYFORGE_LIVE_SYNC=1",
         ]
         assert _defines(project, "Release") is None
 

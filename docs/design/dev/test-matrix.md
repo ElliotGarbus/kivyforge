@@ -1342,6 +1342,7 @@ this table and the TOML listing the same items.
 | `android-run-watch` | runnable | any host | never as a checklist item; 2026-12-05 the `run --watch` send and restart passed on a Pixel 8a (Android 17) during development (#247) |
 | `android-run-watch-emulator` | runnable | any host | never |
 | `ios-sim-run-watch` | runnable | macOS | never |
+| `ios-device-run-watch` | runnable | macOS | never as a checklist item; 2026-12-05 every pass line but the Xcode Run step passed on an iPhone 18 Pro Max (iOS 27.2.1, over the network) during development, with a plain `run` as the later install (#247) |
 | `android-doctor-accel-windows` | runnable | Windows | **PASS** 2026-10-26 on Windows 11 (10.0.26200, Intel), emulator 36.6.11.0: WHPX accelerated, and with `WindowsHypervisorPlatform = off` (§7) |
 | `ios-device` | runnable | macOS | 2026-09-30: PASS on an iPhone 18 Pro Max, iOS 27.0 (hardware pass); 2026-09-27: PR #20 validated; first device run 2026-09-14 |
 | `ios-strip-source` | runnable | macOS | 2026-10-25: PASS on an iPhone 18 Pro Max, iOS 27.0.1: `hello-kivy` on CPython 3.15.0 final byte-compiled, passed the stripped T3 driver, and ran from the `.ipa` (hardware pass) |

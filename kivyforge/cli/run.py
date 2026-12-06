@@ -98,7 +98,7 @@ from ._version import (
     "--watch",
     is_flag=True,
     help=(
-        "Android and the iOS Simulator: after the launch, watch the project. "
+        "Android and iOS: after the launch, watch the project. "
         "A change to the app's own files is sent to the installed debug build "
         "and the app restarts, with no build; any other change runs a full "
         "build. Ctrl-C to stop."
@@ -180,7 +180,6 @@ def _run(
     if watch:
         _check_watch(
             backend.name,
-            target,
             {
                 "--list-devices": list_devices,
                 "--no-build": no_build,
@@ -316,7 +315,9 @@ def _run(
     if watch:
         from ..platforms.ios.live import ios_watch
 
-        ios_watch(project_root, version=resolve(), destination=destination)
+        ios_watch(
+            project_root, version=resolve(), target=target, destination=destination
+        )
         return
 
     backend.run(
@@ -330,13 +331,8 @@ def _run(
     )
 
 
-def _check_watch(platform: str, target: str, conflicts: dict[str, bool]) -> None:
+def _check_watch(platform: str, conflicts: dict[str, bool]) -> None:
     """Refuse what ``--watch`` cannot combine with (run-watch-proposal.md §4.1)."""
-    if platform == "ios" and target == "device":
-        raise ToolchainError(
-            "--watch runs on the iOS Simulator for now; iPhone support is "
-            "planned (issue #247). Pass --simulator, or drop --watch."
-        )
     if platform not in ("android", "ios"):
         raise ToolchainError(
             f"--watch is for mobile targets; `run -p {platform}` already starts "

@@ -154,6 +154,13 @@ REQUIRES_SDL_DEFINE = "KIVYFORGE_REQUIRES_SDL=1"
 #: recovered from.
 CONSOLE_STDIO_DEFINE = "KIVYFORGE_CONSOLE_STDIO=1"
 
+#: The define that compiles ``kivyforge_bootstrap.m``'s live-sync override,
+#: emitted for Debug only: on an iPhone, ``run --watch`` sends the app's files
+#: into the app's data container, because the signed bundle cannot change, and
+#: this override is what runs them (run-watch-proposal.md 4.5). A Release
+#: build, and so a shipped app, has no such code path.
+LIVE_SYNC_DEFINE = "KIVYFORGE_LIVE_SYNC=1"
+
 
 def managed_settings(
     config: Config, *, configuration: str, layout: StagingLayout | None = None
@@ -206,6 +213,7 @@ def managed_settings(
         defines.append(REQUIRES_SDL_DEFINE)
     if not is_release:
         defines.append(CONSOLE_STDIO_DEFINE)
+        defines.append(LIVE_SYNC_DEFINE)
     if defines:
         settings["GCC_PREPROCESSOR_DEFINITIONS"] = " ".join(["$(inherited)", *defines])
 

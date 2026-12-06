@@ -93,6 +93,7 @@ class TestConsoleStdioFlag:
         assert self._defines(config, "Debug", layout) == [
             "$(inherited)",
             "KIVYFORGE_CONSOLE_STDIO=1",
+            "KIVYFORGE_LIVE_SYNC=1",
         ]
 
     def test_absent_for_release(self, config, tmp_path):
@@ -108,6 +109,7 @@ class TestConsoleStdioFlag:
             "$(inherited)",
             "KIVYFORGE_REQUIRES_SDL=1",
             "KIVYFORGE_CONSOLE_STDIO=1",
+            "KIVYFORGE_LIVE_SYNC=1",
         ]
 
     def test_bootstrap_sets_the_logger_both_ways(self):
@@ -124,6 +126,41 @@ class TestConsoleStdioFlag:
         console, system_log = guarded.split("#else", 1)
         assert "config.use_system_logger       = 0;" in console
         assert "config.use_system_logger       = 1;" in system_log.split("#endif")[0]
+
+
+class TestLiveSyncFlag:
+    """KIVYFORGE_LIVE_SYNC=1 compiles the bootstrap's ``run --watch`` override.
+
+    Debug only: on an iPhone it runs files sent into the data container in
+    place of the signed bundle's app/, which a shipped app must never do.
+    """
+
+    def test_debug_only(self, config, tmp_path):
+        layout = _layout(tmp_path, sdl3=True)
+        debug = managed_settings(config, configuration="Debug", layout=layout)
+        release = managed_settings(config, configuration="Release", layout=layout)
+        assert "KIVYFORGE_LIVE_SYNC=1" in debug["GCC_PREPROCESSOR_DEFINITIONS"]
+        assert "KIVYFORGE_LIVE_SYNC=1" not in release.get(
+            "GCC_PREPROCESSOR_DEFINITIONS", ""
+        )
+
+    def test_the_override_is_compiled_only_under_the_flag(self):
+        from importlib.resources import files
+
+        source = (
+            files("kivyforge.platforms.ios")
+            .joinpath("templates/kivyforge_bootstrap.m")
+            .read_text(encoding="utf-8")
+        )
+        # The code, not the header comment that describes the flag.
+        code_start = source.index("#import <Foundation/Foundation.h>")
+        for name in ("_live_app_path(", "_live_generation_ok("):
+            for position in [
+                i for i in range(code_start, len(source)) if source.startswith(name, i)
+            ]:
+                guard = source.rfind("#if defined(KIVYFORGE_LIVE_SYNC)", 0, position)
+                assert guard != -1
+                assert "#endif" not in source[guard:position]
 
 
 class TestMergeBuildSettings:

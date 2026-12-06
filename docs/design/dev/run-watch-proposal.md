@@ -194,14 +194,21 @@ and only a device paired with this host can receive code.
 
 **iPhone.**
 
-- `devicectl device copy to` the app's data container at
-  `Library/kivyforge-live/<generation>/app`, then write
-  `Library/kivyforge-live/current` naming that generation. devicectl has no
-  delete command, so each sync writes a new generation and the app removes
-  the old ones (4.5).
+- Settled in PR 3: each send is one `devicectl device copy to` of a new
+  folder, `Library/kivyforge-live/g<20-digit time>/`, holding `app/` and a
+  `MANIFEST` (4.5). There is no `current` pointer file: copying a folder
+  merges into what is there but does **not** overwrite a file inside it
+  (measured: a second copy left `current` with its first content), so a
+  design that rewrites any path is unsafe. Every send writes only new paths,
+  the fixed-width name sorts by time, and the app removes the old
+  generations. The copy runs while the old app is still up, so a failed copy
+  leaves it running.
 - Relaunch with `devicectl device process launch --console --terminate-existing`
-  as a background child. The previous console then exits non-zero, which is
-  expected, not an error.
+  as a background child. The devicectl client, like simctl's, ignores
+  SIGTERM, and SIGKILL ends only the client. Unlike simctl, it passes SIGINT
+  to the app, where Python raises `KeyboardInterrupt`: with SIGINT, every
+  restart printed a traceback and `bootstrap fatal`. So the iPhone restart
+  stops the client with SIGKILL and lets `--terminate-existing` end the app.
 
 ### 4.5 Stale copies
 
@@ -219,15 +226,23 @@ extracts again. That applies to every build, so a shipped app
 extracts once after each update. That costs one extraction per update, and
 it is also correct for any other tool that edits the extracted files.
 
-**iPhone: a build ID.**
+**iPhone: the install's container folder.** Settled in PR 3, in place of the
+build ID planned here, which `kivyforge build` would have written into
+Info.plist: an Xcode-only rebuild (Cmd-R) keeps the plist, so it would have
+kept the ID too, and the app would have gone on running files sent to the
+install before.
 
-- Each build writes a new `KivyforgeBuildID` into Info.plist.
-- Each sync writes that ID, read from the built `.app` on the host, to
-  `Library/kivyforge-live/BASE`.
-- At startup the bootstrap uses the live copy only when `BASE` matches its
-  own Info.plist. Otherwise it deletes `Library/kivyforge-live`. That also
-  covers an install from Xcode.
-- When it does use the live copy, it deletes every generation but `current`.
+- Every install puts the bundle in a new
+  `/private/var/containers/Bundle/Application/<UUID>/` folder, even for the
+  same build (measured: a reinstall of an unchanged `.app` moved it). The
+  host reads that `<UUID>` once per install (`devicectl device info apps`)
+  and writes it as the `base` line of each generation's `MANIFEST`; the app
+  reads its own from its bundle path. An install from Xcode changes it too.
+- The `MANIFEST` also lists every file with its size. At start-up the
+  bootstrap uses the newest generation whose `base` matches and whose files
+  are all there at those sizes, and deletes everything else under
+  `Library/kivyforge-live`. A copy cut off part way, or one sent to an
+  earlier install, is never run.
 
 The override is compiled only into Debug builds, behind a new
 `KIVYFORGE_LIVE_SYNC=1` define. It goes next to the existing Debug-only
@@ -274,7 +289,8 @@ hardware-checklist item and, after its pass, a test-matrix §7 row.
 2. **iOS Simulator:** the iOS side of `stage_app_payload`, the rsync, and the
    console child process.
 3. **iPhone:** the `KIVYFORGE_LIVE_SYNC` define, the bootstrap override with
-   generations and the build ID, and the `devicectl` send.
+   generations and the install check (4.5: the bundle's container folder, not
+   a build ID), and the `devicectl` send.
 
 ## 7. Verification
 
@@ -291,7 +307,10 @@ save-to-screen.
   code, which tests the stamp change.
 - **PR 2:** an iOS 27 Simulator.
 - **PR 3:** an iPhone on iOS 27. Also check that an install from Xcode after a
-  sync runs the bundled code, which tests the build ID.
+  sync runs the bundled code, which tests the install check. Any install
+  changes the container folder the check compares, so a plain `run` after a
+  sync tests the same path; the hardware item keeps the Xcode install as its
+  own step.
 
 ## 8. Docs and changelog
 

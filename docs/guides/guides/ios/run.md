@@ -52,13 +52,19 @@ needs no signing, and on a connected iPhone or iPad, which does.
 
 ## Preview changes as you save
 
-On the Simulator, `--watch` keeps `run` going after the launch. Each time you
-save a file in your `[tool.kivy].app_dir`, kivyforge copies the app's files into
-the installed app and restarts it, with no Xcode build:
+`--watch` keeps `run` going after the launch. Each time you save a file in
+your `[tool.kivy].app_dir`, kivyforge sends the app's files to the installed
+app and restarts it, with no Xcode build:
 
 ```bash
 kivyforge run -p ios --watch
+kivyforge run -p ios --device --watch
 ```
+
+The first runs on the Simulator, where a restart takes about 0.2 seconds. The
+second runs on an iPhone or iPad set up as in [Run on a device](#run-on-a-device),
+over USB or the network, where a send and restart takes about 1 second and the
+app then needs its usual start-up time.
 
 `run` prints a `[watch]` line for each change, and the app's console output
 follows between them:
@@ -84,10 +90,15 @@ Press Ctrl+C to stop watching. The app keeps running with the files it was
 last sent. A later `run` without `--watch` installs a fresh build, which
 replaces them.
 
+On a device, the signed app can't change, so the sent files go into the app's
+own data folder, and a debug build runs them in place of the bundled ones.
+Every install, from kivyforge or from Xcode, makes the app ignore and delete
+files sent to an earlier install. A release build has no such code: an app you
+package or ship always runs its bundled files.
+
 `--watch` restarts the app rather than reloading it in place, so the app
-starts from its first screen each time. It runs on the Simulator only for now:
-support for an iPhone is planned. It can't be combined with `--device`,
-`--no-build` or `--list-devices`.
+starts from its first screen each time. It can't be combined with `--no-build`
+or `--list-devices`.
 
 ## Run on a device
 
