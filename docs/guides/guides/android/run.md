@@ -5,6 +5,9 @@ sources:
   - kivyforge/cli/run.py
   - kivyforge/platforms/android/cli.py
   - kivyforge/platforms/android/adb.py
+  - kivyforge/platforms/android/live.py
+  - kivyforge/live/loop.py
+  - kivyforge/live/classify.py
 ---
 
 # Run your Android app on a device or emulator
@@ -121,6 +124,50 @@ kivyforge build -p android --debug --abi arm64_v8a
 The APK is written to
 `<app>-android/app/build/outputs/apk/debug/app-debug.apk`, where `<app>` is your
 `[project].name`.
+
+## Preview changes as you save
+
+`--watch` keeps `run` going after the launch. Each time you save a file in
+your `[tool.kivy].app_dir`, kivyforge sends the app's files to the device and
+restarts the app, in about 2 seconds, with no build or install:
+
+```bash
+kivyforge run -p android --watch
+```
+
+`run` prints a `[watch]` line for each change and follows the app's log
+between them:
+
+```text
+[watch] src/main.py changed: sending the app
+[watch] sent 4 files (20 KB) and restarted org.example.myapp (pid 13885) in 1.4 s
+```
+
+- **Python, KV and data files under `app_dir`** are sent. The whole folder
+  goes each time, so deleted and renamed files are handled too.
+- **`pyproject.toml`, the lock, and files the Android config names**, such as
+  the icon, `jars` or `include_files`, need a new APK. Saving one of these runs
+  a full build and install instead.
+- **Anything else**, such as a README, is ignored.
+- A Python file with a syntax error is reported and not sent, so the app on
+  the device keeps running the last good version. This check runs only when
+  your Python is at least as new as the app's.
+- A failed send or build is reported and the watch continues. Save again
+  to retry.
+
+Press Ctrl+C to stop watching. The app keeps running with the files it was
+last sent. A later `run` without `--watch` installs a fresh APK, which replaces
+them.
+
+`--watch` works on phones and emulators, over USB or wireless debugging:
+pair the phone with `adb pair` and `adb connect`, then pass its address with
+`--serial`. It needs a debug build, so it can't be combined with `--release`,
+`--no-build`, `--smoke`, `--no-follow` or `--list-devices`. It also refuses
+to start if `byte_compile` or `strip_source` applies to debug builds, because
+sent source files would then disagree with the compiled ones in the APK.
+
+`--watch` restarts the app rather than reloading it in place, so the app
+starts from its first screen each time.
 
 ## Run the on-device smoke test
 

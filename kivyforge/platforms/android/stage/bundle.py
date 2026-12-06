@@ -31,6 +31,8 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from kivyforge.artifacts.verify import sha256_file
@@ -58,6 +60,35 @@ _STDLIB_EXCLUDED_DIRS = {
 
 class BundleError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class AppPayload:
+    """What becomes the bundle's ``app/`` folder, and how to stage it.
+
+    One value serves both the full build (:func:`assemble_bundle`) and
+    ``run --watch``, which stages the same folder and sends it to the installed
+    app (run-watch-proposal.md §4.3), so the two cannot drift apart.
+    """
+
+    #: The user's ``app_dir``.
+    src: Path
+    entry_point: str = "main"
+    #: The launcher for a ``module:function`` entry point, written beside it.
+    launcher_source: str | None = None
+    service_entry_points: Mapping[str, str] = field(default_factory=dict)
+    app_metadata: AppMetadata | None = None
+
+    def stage(self, dest: Path) -> None:
+        """Copy the payload to *dest*, which must not exist yet."""
+        _copy_app(
+            self.src,
+            dest,
+            entry_point=self.entry_point,
+            launcher_source=self.launcher_source,
+            service_entry_points=dict(self.service_entry_points),
+            app_metadata=self.app_metadata,
+        )
 
 
 def assemble_bundle(
@@ -95,14 +126,13 @@ def assemble_bundle(
     canonical_sp = site_packages_by_abi[canonical_abi]
     _copy_pure(canonical_sp, bundle_dir / "site-packages")
     _assert_abi_identity(site_packages_by_abi, canonical_abi)
-    _copy_app(
+    AppPayload(
         app_src,
-        bundle_dir / "app",
         entry_point=entry_point,
         launcher_source=launcher_source,
         service_entry_points=service_entry_points or {},
         app_metadata=app_metadata,
-    )
+    ).stage(bundle_dir / "app")
 
     bootstrap = bundle_dir / "bootstrap"
     bootstrap.mkdir()

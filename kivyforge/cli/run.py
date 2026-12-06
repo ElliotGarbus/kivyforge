@@ -94,6 +94,16 @@ from ._version import (
         "instead of following it until the app exits or Ctrl-C (for scripts)."
     ),
 )
+@click.option(
+    "--watch",
+    is_flag=True,
+    help=(
+        "Android: after the launch, watch the project. A change to the app's "
+        "own files is sent to the installed debug build and the app restarts, "
+        "with no Gradle build; any other change runs a full build. Ctrl-C to "
+        "stop."
+    ),
+)
 @version_options
 @verbosity_option
 def run(
@@ -110,6 +120,7 @@ def run(
     release: bool,
     abi: str | None,
     no_follow: bool,
+    watch: bool,
     app_version: str | None,
     no_build_isolation: bool,
     verbosity: int,
@@ -136,6 +147,7 @@ def run(
                 release=release,
                 abi=abi,
                 no_follow=no_follow,
+                watch=watch,
                 app_version=app_version,
                 no_build_isolation=no_build_isolation,
                 report=report,
@@ -159,11 +171,23 @@ def _run(
     release: bool,
     abi: str | None,
     no_follow: bool,
+    watch: bool,
     app_version: str | None,
     no_build_isolation: bool,
     report: Report,
 ) -> None:
     backend, project_root = resolve_target(cli_platform, verb="run")
+    if watch:
+        _check_watch(
+            backend.name,
+            {
+                "--list-devices": list_devices,
+                "--no-build": no_build,
+                "--release": release,
+                "--smoke": smoke,
+                "--no-follow": no_follow,
+            },
+        )
     # --smoke always builds (it has no --no-build path); --list-devices and
     # --no-build build nothing, so they carry no version and refuse the flags.
     builds = not list_devices and (smoke or not no_build)
@@ -245,7 +269,19 @@ def _run(
             click.echo("AVDs: " + avds)
             return
         version = resolve()
-        if smoke:
+        if watch:
+            from ..platforms.android.live import android_watch
+
+            android_watch(
+                project_root,
+                version=version,
+                abi=abi,
+                serial=serial or destination,
+                avd=avd,
+                prefer_emulator=emulator or avd is not None,
+                require_physical=require_physical,
+            )
+        elif smoke:
             assert version is not None  # smoke always builds
             android_smoke(
                 project_root,
@@ -285,3 +321,30 @@ def _run(
         no_build=no_build,
         release=release,
     )
+
+
+def _check_watch(platform: str, conflicts: dict[str, bool]) -> None:
+    """Refuse what ``--watch`` cannot combine with (run-watch-proposal.md §4.1)."""
+    if platform == "ios":
+        raise ToolchainError(
+            "--watch is Android-only for now; iOS support is planned (issue #247)."
+        )
+    if platform != "android":
+        raise ToolchainError(
+            f"--watch is for mobile targets; `run -p {platform}` already starts "
+            "the app from the staged tree, so run it again after a change."
+        )
+    used = [flag for flag, on in conflicts.items() if on]
+    if used:
+        why = {
+            "--list-devices": "it builds and launches nothing",
+            "--no-build": "the watch must know what the installed app was built from",
+            "--release": "release builds ship .pyc without the source it sends",
+            "--smoke": "the smoke test is not the app",
+            "--no-follow": "the watch follows the app's log until Ctrl-C",
+        }
+        raise ToolchainError(
+            "--watch cannot be combined with "
+            + "; ".join(f"{flag} ({why[flag]})" for flag in used)
+            + "."
+        )

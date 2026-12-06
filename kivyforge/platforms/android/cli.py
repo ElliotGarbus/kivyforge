@@ -104,7 +104,7 @@ from .generate.services import render_service_classes, render_service_contract_t
 from .gradlew import GradleError, run_gradle, stop_gradle_daemon
 from .lock import reader as lock_reader
 from .lock.model import AndroidLockfile
-from .stage.bundle import BUNDLE_DIRNAME, BundleError, assemble_bundle
+from .stage.bundle import BUNDLE_DIRNAME, AppPayload, BundleError, assemble_bundle
 from .stage.conflicts import (
     app_android_module,
     installed_by,
@@ -173,6 +173,19 @@ def writes_project(fn):
             ) from exc
 
     return wrapper
+
+
+def app_payload(config: Config, project_root: Path) -> AppPayload:
+    """The bundle's ``app/`` folder for *config*: one definition for the full
+    build and for ``run --watch`` (run-watch-proposal.md §4.3)."""
+    android = config.android_required
+    return AppPayload(
+        project_root / config.kivy.app_dir,
+        entry_point=config.kivy.entry_point,
+        launcher_source=entry_launcher.launcher_source(config.kivy),
+        service_entry_points={s.name: s.entry_point for s in android.services},
+        app_metadata=app_metadata.for_build(config),
+    )
 
 
 def project_dir_for(project_root: Path, config: Config) -> Path:
@@ -502,23 +515,25 @@ def android_build(
             f"[stage] byte-compiling the Python payload with {with_what}"
             + (" (.pyc only)" if strip_source else "")
         )
-    generated = app_metadata.for_build(config)
+    payload = app_payload(config, project_root)
     stamp = _stage(
         lambda: assemble_bundle(
             app_main / "assets" / BUNDLE_DIRNAME,
             stdlib_src=stdlib_dir(prefixes[canonical], stem),
             site_packages_by_abi={a: site_packages[a] for a in abis},
             canonical_abi=canonical,
-            app_src=project_root / config.kivy.app_dir,
-            entry_point=config.kivy.entry_point,
-            launcher_source=entry_launcher.launcher_source(config.kivy),
-            service_entry_points={s.name: s.entry_point for s in android.services},
+            app_src=payload.src,
+            entry_point=payload.entry_point,
+            launcher_source=payload.launcher_source,
+            service_entry_points=dict(payload.service_entry_points),
             finder_source=finder_source(),
             kivy_bootstrap_source=kivy_bootstrap_source(),
             ext_manifest_json=ext_manifest_json,
-            selftest_source=selftest_source(generated, launcher=main_activity(android)),
+            selftest_source=selftest_source(
+                payload.app_metadata, launcher=main_activity(android)
+            ),
             android_package_sources=android_package_sources(android.kivy_generation),
-            app_metadata=generated,
+            app_metadata=payload.app_metadata,
             byte_compile=compiler,
             strip_source=strip_source,
         ),
@@ -1065,18 +1080,7 @@ def android_run(
 
     try:
         adb_mod.install_apk(device, apk)
-        adb_mod.logcat_clear(device)
-        adb_mod.launch(device, android.package, main_activity(android))
-        pid = _wait_for_pid(adb_mod, device, android.package)
-        if pid is None:
-            # Never seen running: it died at once or never started. Its own
-            # report is in the unfiltered log, which was cleared at launch.
-            click.echo(adb_mod.logcat_dump(device), err=True, nl=False)
-            raise AndroidBuildError(
-                f"{android.package} did not start: no process within "
-                f"{_PID_WAIT_SEC:g} s of launch. The device log since launch "
-                "is above."
-            )
+        pid = launch_and_wait(adb_mod, device, android)
         if follow:
             click.echo(
                 f"[run] launched {android.package} (pid {pid}); following its "
@@ -1104,6 +1108,27 @@ def android_run(
 _PID_WAIT_SEC = 10.0
 # How often a followed app is checked for having exited.
 _PID_POLL_SEC = 1.0
+
+
+def launch_and_wait(adb_mod, device: str, android: AndroidConfig) -> str:
+    """Launch the installed app and return its pid once it is running.
+
+    The log is cleared first, so a launch that never starts can show the
+    device's whole log since launch: the app's own report is in it.
+    """
+    adb_mod.logcat_clear(device)
+    adb_mod.launch(device, android.package, main_activity(android))
+    pid = _wait_for_pid(adb_mod, device, android.package)
+    if pid is None:
+        # Never seen running: it died at once or never started. Its own
+        # report is in the unfiltered log, which was cleared at launch.
+        click.echo(adb_mod.logcat_dump(device), err=True, nl=False)
+        raise AndroidBuildError(
+            f"{android.package} did not start: no process within "
+            f"{_PID_WAIT_SEC:g} s of launch. The device log since launch "
+            "is above."
+        )
+    return pid
 
 
 def _wait_for_pid(adb_mod, device: str, package: str) -> str | None:

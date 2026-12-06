@@ -126,6 +126,8 @@ result into `test-matrix.md` §7. Commit that row with the pass.
 - **`run -p android` follows the app's log until the app exits.** Pass
   `--no-follow` to get one snapshot and a return instead of a command that
   never ends on its own.
+- **`run --watch` never returns on its own** (it watches until Ctrl-C), so
+  don't run it from an agent. Use `run --no-follow` after each change.
 - **Every verb but `run` takes `--json`.** stdout is one envelope:
   `{"schema", "kivyforge", "command", "platform", "ok", "data", "diagnostics"}`.
   Progress stays on stderr, so a build log and a parseable document coexist.

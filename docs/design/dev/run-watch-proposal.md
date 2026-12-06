@@ -58,8 +58,8 @@ Findings:
 - **iPhone.** The signed bundle cannot be changed, so the spike changed
   `kivyforge_bootstrap.m` to use `~/Library/kivyforge-live/app` in place of
   the bundled `app/` when it exists. The console printed `running from
-  .../Library/kivyforge-live/app/main.py`, and the new label showed. The spike
-  change was reverted.
+  .../Library/kivyforge-live/app/main.py`, and the new label showed. The
+  phone was connected over Wi-Fi, not USB. The spike change was reverted.
 - **`run` itself.** Relaunching kills the app that `run` was following, so
   that `run` exits 1 with `App terminated due to signal 9`. A watch loop must
   own the launch and the log.
@@ -142,16 +142,39 @@ files with no bookkeeping. The iPhone spike sent 280 KB in 0.72 s. Sending
 only changed files can come later if apps with large assets in `app_dir` turn
 out slow.
 
+**USB or Wi-Fi.** kivyforge needs no transport of its own: the device tools
+already reach a device either way, and every command below works on both.
+
+- `devicectl` reaches a paired iPhone over the local network. The iPhone
+  spike ran that way: CoreDevice reported its transport as `localNetwork`.
+- `adb` reaches an Android device over Wi-Fi after `adb pair` and
+  `adb connect` (wireless debugging, Android 11 and later); pass the
+  `ip:port` as `--serial`.
+
+Nothing in the app listens on a port, so no INTERNET permission is needed,
+and only a device paired with this host can receive code.
+
 **Android (phone and emulator).**
 
-- Send the folder through `adb` and swap it into `files/_python_bundle/app` in
-  one step under `run-as`: extract into `app.new`, remove `app`, rename. To
-  settle in PR 1: whether `adb exec-in run-as <pkg> tar x` can stream it
-  straight in, or the tar must go through `/data/local/tmp`.
-- Before the first send, check that `run-as` works. A build that isn't
+- Settled in PR 1: the folder goes as one tar on the stdin of
+  `adb shell -T run-as <pkg> tar -x -C files/_python_bundle/app.kivyforge-new`,
+  straight into the app's private storage; nothing passes through
+  `/data/local/tmp`. `adb exec-in` was tried first and rejected: it returns
+  before the device command finishes and always exits 0, so the swap raced
+  the extraction. `shell -T` is binary-safe, waits, and returns the device
+  command's status (API 24 and later, kivyforge's floor).
+- The tar ends with a marker file holding a random token. The swap runs only
+  if the marker holds that token, so a cut-off transfer never replaces `app`:
+  `rm -rf app`, then rename `app.kivyforge-new` to `app`. Kivy's home
+  (`app/.kivy`: config and logs) is moved across first, so it survives a
+  send as it survives a reinstall. The device commands run under
+  `umask 077`, so the files are private to the app as an extraction leaves
+  them.
+- After the first launch, check that `run-as` works. A build that isn't
   debuggable gets a clear error, not a failed copy.
-- Restart: `am force-stop`, then the launcher intent from #252. Then follow
-  the new pid's logcat with the existing `_follow_app_log`.
+- Restart: `am force-stop` before the swap, so the old process is not reading
+  the folder being replaced; then the launcher intent from #252, and follow
+  the new pid's logcat.
 
 **iOS Simulator.**
 
@@ -179,8 +202,10 @@ skips extraction when the on-device `VERSION` equals the APK's, and `VERSION`
 is a hash of the bundle's contents. Suppose you sync an edit, undo it in the
 editor, and run a plain `run`. That APK has the original `VERSION`, so
 extraction is skipped and the app keeps running the synced edit. The fix:
-the on-device stamp records `VERSION` plus the package's `lastUpdateTime`, so
-every install extracts again. That applies to every build, so a shipped app
+the on-device stamp records `VERSION` plus the installed APK's path and
+modification time, read in Java from `ApplicationInfo.sourceDir` (each
+install changes one or both), so every install
+extracts again. That applies to every build, so a shipped app
 extracts once after each update. That costs one extraction per update, and
 it is also correct for any other tool that edits the extracted files.
 
@@ -204,24 +229,24 @@ it.
 
 ### 4.6 Not in this proposal
 
-- **Reloading KV in place, keeping state.** This could come later as an
-  opt-in: the same sync, plus a trigger file that a debug-only module in the
-  app watches. kaki and kivy-reloader show where the difficulty is: Factory
-  registrations, Clock events, and apps that load KV in unusual ways.
-- **Wi-Fi transport.** Everything goes over `adb`, `simctl` and `devicectl`,
-  which need a paired device. Nothing listens on a port, and no INTERNET
-  permission is needed.
+- **Reloading KV in place, keeping state.** A restart works with any app and
+  takes about 2 s. In-place reloading is where kaki and kivy-reloader carry
+  most of their complexity: Factory registrations, Clock events, and apps
+  that load KV in unusual ways.
 - **Sending only the changed files** (4.4).
 
 ## 5. Failure codes
 
-These are proposed, to be confirmed against `report/diagnostics.py` in each
-PR:
+PR 1 adds no `KF-*` code. Each refusal below is `KF-ERROR`, exit 1, with a
+message naming the fix; a code can be added when a caller needs to branch on
+one, and `run --watch` never ends on its own, so an agent has no envelope to
+branch on.
 
-- `--watch` with a refused flag or platform: a usage error naming the flag.
-- `byte_compile` or `strip_source` applying to debug: a config error, exit 1.
-- `run-as` refused (not debuggable): exit 1, telling you to build debug.
-- A tool that will not start (`adb`, `xcrun`): `spawn_failure()`, exit 3.
+- `--watch` with a refused flag or platform: names the flag and why.
+- `byte_compile` or `strip_source` applying to debug: names the
+  `[tool.kivy.android.build_settings]` key.
+- `run-as` refused (not debuggable): says to build debug.
+- `adb` missing or failing: as for a plain `run`.
 
 Inside the loop, a failed cycle prints its diagnostic and the watch
 continues. Only a failure before the first launch ends `run`.
@@ -248,8 +273,12 @@ edits a label, a `.kv` rule and a module imported by `main.py`, and deletes a
 file. It then checks that each change shows up after one save, and times
 save-to-screen.
 
-- **PR 1:** Pixel 8a, and the `kf_api35_arm64` AVD. Also check that a plain
-  `run` after a sync installs the APK's code, which tests the stamp change.
+- **PR 1:** two Android targets, each running the full item:
+  - a Pixel 8a, over USB and again over wireless debugging;
+  - the Android emulator, the `kf_api35_arm64` AVD (`run --watch --emulator`).
+
+  On both, also check that a plain `run` after a sync installs the APK's
+  code, which tests the stamp change.
 - **PR 2:** an iOS 27 Simulator.
 - **PR 3:** an iPhone on iOS 27. Also check that an install from Xcode after a
   sync runs the bundled code, which tests the build ID.

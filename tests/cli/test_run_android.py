@@ -376,3 +376,55 @@ class TestNonAndroidRunStillDelegates:
         call = backend.run_calls[0]
         assert call["project_root"] == fake_project_root
         assert call["arch"] == "arm64"
+
+
+class TestWatch:
+    """``run --watch`` (run-watch-proposal.md §4.1)."""
+
+    def test_android_dispatches_to_the_watch(
+        self, runner, fake_project_root, monkeypatch
+    ):
+        from kivyforge.platforms.android import live
+
+        backend = _FakeBackend("android")
+        _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        calls: list[dict] = []
+        monkeypatch.setattr(
+            live, "android_watch", lambda project_root, **kw: calls.append(kw)
+        )
+        monkeypatch.setattr(
+            android_cli_mod,
+            "android_run",
+            lambda project_root, **kw: pytest.fail("android_run called"),
+        )
+        result = runner.invoke(run_cmd, ["--watch", "--emulator", "--abi=x86_64"])
+        assert result.exit_code == 0, result.output
+        assert calls[0]["prefer_emulator"] is True
+        assert calls[0]["abi"] == "x86_64"
+
+    @pytest.mark.parametrize(
+        "flag", ["--release", "--smoke", "--no-follow", "--no-build", "--list-devices"]
+    )
+    def test_refused_combinations(self, runner, fake_project_root, monkeypatch, flag):
+        backend = _FakeBackend("android")
+        _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        result = runner.invoke(run_cmd, ["--watch", flag])
+        assert result.exit_code == 1
+        assert f"--watch cannot be combined with {flag}" in result.output
+
+    def test_ios_is_not_supported_yet(self, runner, fake_project_root, monkeypatch):
+        backend = _FakeBackend("ios")
+        _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        result = runner.invoke(run_cmd, ["--watch"])
+        assert result.exit_code == 1
+        assert "Android-only for now" in result.output
+        assert backend.run_calls == []
+
+    @pytest.mark.parametrize("name", ["linux", "macos", "windows"])
+    def test_desktop_is_refused(self, runner, fake_project_root, monkeypatch, name):
+        backend = _FakeBackend(name)
+        _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        result = runner.invoke(run_cmd, ["--watch"])
+        assert result.exit_code == 1
+        assert "--watch is for mobile targets" in result.output
+        assert backend.run_calls == []

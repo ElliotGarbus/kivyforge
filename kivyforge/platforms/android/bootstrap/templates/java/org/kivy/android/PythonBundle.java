@@ -28,7 +28,13 @@ import java.nio.charset.StandardCharsets;
 public class PythonBundle {
     private static final String TAG = "kivyforge";
 
-    /** Unpack assets/_python_bundle to filesDir, skipped when VERSION matches.
+    /** Unpack assets/_python_bundle to filesDir, skipped when the stamp matches.
+     *
+     * The stamp is the bundle's VERSION (a hash of its content) plus the
+     * installed APK's path and modification time, so every install unpacks
+     * again, even of identical content. Without the install half, files that
+     * `kivyforge run --watch` wrote into the unpacked app folder would survive
+     * a reinstall of the bundle they replaced (run-watch-proposal.md 4.5).
      *
      * Serialized across processes: a service starts in its own process and may
      * race the activity here, and two unpacks into the same directory would
@@ -46,7 +52,9 @@ public class PythonBundle {
     private static File unpackLocked(Context ctx) throws Exception {
         File target = new File(ctx.getFilesDir(), "_python_bundle");
         File stamp = new File(target, "VERSION");
-        String wanted = readAsset(ctx, "_python_bundle/VERSION");
+        File apk = new File(ctx.getApplicationInfo().sourceDir);
+        String wanted = readAsset(ctx, "_python_bundle/VERSION").trim()
+                + " " + apk.getPath() + " " + apk.lastModified();
         if (stamp.exists()) {
             // Not Files.readAllBytes: java.nio.file is API 26, min_sdk is 24.
             String have;

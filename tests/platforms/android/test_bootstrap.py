@@ -124,6 +124,18 @@ class TestRender:
         assert positions == sorted(positions)
         assert "if (subPath.equals(skip)) continue;" in bundle
 
+    def test_bundle_stamp_includes_the_installed_apk(self):
+        """Every install unpacks again, even of identical content: otherwise
+        files ``run --watch`` sent would survive a reinstall of the bundle they
+        replaced (run-watch-proposal.md 4.5)."""
+        bundle = _by_path(render_bootstrap(sdl=3, python_version="3.14.6"))[
+            "java/org/kivy/android/PythonBundle.java"
+        ]
+        unpack = bundle[bundle.index("private static File unpackLocked") :]
+        assert "new File(ctx.getApplicationInfo().sourceDir)" in unpack
+        assert '+ " " + apk.getPath() + " " + apk.lastModified();' in unpack
+        assert "if (have.equals(wanted))" in unpack
+
     @pytest.mark.parametrize(
         ("fullscreen", "literal"), [(True, "true"), (False, "false")]
     )

@@ -95,6 +95,31 @@ def adb(*args: str, serial: str | None = None, check: bool = True) -> str:
     return proc.stdout
 
 
+def shell_stdin(serial: str, args: list[str], data: bytes) -> None:
+    """Run a device command with *data* as its stdin, byte for byte.
+
+    ``adb shell -T`` (no pty) carries stdin without translating line endings,
+    so it can carry a tar, and its shell protocol (API 24+, kivyforge's floor)
+    waits for the device command and returns its exit status. ``adb exec-in``
+    does neither: it returns while the command is still writing, and always
+    with 0. *args* are quoted for the device's shell, which adb hands them to.
+    """
+    import shlex
+
+    cmd = [
+        sdk_tool("adb", subdir="platform-tools"),
+        "-s",
+        serial,
+        "shell",
+        "-T",
+        *(shlex.quote(a) for a in args),
+    ]
+    proc = subprocess.run(cmd, input=data, capture_output=True)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).decode("utf-8", errors="replace")
+        raise AdbError(f"adb shell {' '.join(args)} failed:\n{detail}")
+
+
 def connected_devices() -> list[str]:
     out = adb("devices")
     devices = []
