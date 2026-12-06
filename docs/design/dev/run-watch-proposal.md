@@ -257,9 +257,12 @@ edits a label, a `.kv` rule and a module imported by `main.py`, and deletes a
 file. It then checks that each change shows up after one save, and times
 save-to-screen.
 
-- **PR 1:** Pixel 8a over USB and over wireless debugging, and the
-  `kf_api35_arm64` AVD. Also check that a plain `run` after a sync installs
-  the APK's code, which tests the stamp change.
+- **PR 1:** two Android targets, each running the full item:
+  - a Pixel 8a, over USB and again over wireless debugging;
+  - the Android emulator, the `kf_api35_arm64` AVD (`run --watch --emulator`).
+
+  On both, also check that a plain `run` after a sync installs the APK's
+  code, which tests the stamp change.
 - **PR 2:** an iOS 27 Simulator.
 - **PR 3:** an iPhone on iOS 27. Also check that an install from Xcode after a
   sync runs the bundled code, which tests the build ID.
