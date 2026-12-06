@@ -310,7 +310,8 @@ def write_manifest(generation: Path, base: str) -> tuple[int, int]:
     )
     lines = [MANIFEST_HEADER, f"base {base}"]
     lines += [f"{size} {rel}" for rel, size in entries]
-    (generation / "MANIFEST").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Bytes, not text: the bootstrap splits on "\n" only.
+    (generation / "MANIFEST").write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     return len(entries), sum(size for _, size in entries)
 
 

@@ -277,12 +277,13 @@ def test_manifest_names_the_install_and_every_file(tmp_path):
     """The format kivyforge_bootstrap.m parses: header, base, size and path."""
     generation = tmp_path / "g1"
     (generation / "app" / "pkg").mkdir(parents=True)
-    (generation / "app" / "main.py").write_text("x = 1\n")
-    (generation / "app" / "pkg" / "data file.txt").write_text("abc")
+    # Bytes: write_text would turn "\n" into "\r\n" on Windows.
+    (generation / "app" / "main.py").write_bytes(b"x = 1\n")
+    (generation / "app" / "pkg" / "data file.txt").write_bytes(b"abc")
 
     files, size = live.write_manifest(generation, "BASE-UUID")
 
-    assert (generation / "MANIFEST").read_text().splitlines() == [
+    assert (generation / "MANIFEST").read_bytes().decode().split("\n")[:-1] == [
         "kivyforge-live 1",
         "base BASE-UUID",
         "6 main.py",
