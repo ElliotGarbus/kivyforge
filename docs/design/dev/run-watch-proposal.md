@@ -1,0 +1,263 @@
+# Proposal — `kivyforge run --watch`: live preview on Android and iOS
+
+> Status: **proposed 2026-12-05**, decisions in section 4 agreed the same day.
+> Written for [#247](https://github.com/ElliotGarbus/kivyforge/issues/247);
+> the approach was posted there as a comment the same day. Code claims were
+> read from the source at `743a4a51`. Spikes are in section 3.
+
+## 1. Problem
+
+On a phone, every one-line change to an app's Python or KV costs a full
+`kivyforge run`: a Gradle or Xcode build, an install, and a launch. #247 asks
+for live preview, as in kaki, kivy-reloader and Flutter.
+
+This is a mobile feature. On the desktop, `run` already starts the app from
+the staged tree in seconds.
+
+## 2. How other tools do it
+
+- **[kaki](https://github.com/kengoon/kaki)** (kengoon fork). The phone
+  connects to a server on the desktop, port 5567, and receives each changed
+  file as a pickle. It reloads KV with `Builder.unload_file`/`load_file` and
+  rebuilds the root widget. A change to the App's own module restarts the app
+  with an Android intent and `System.exit(0)`. It needs a special App
+  subclass, and it unpickles whatever reaches the port, so any peer on the
+  network can run code in the app. Android only.
+- **[kivy-reloader](https://github.com/kivy-school/kivy-reloader)** (Kivy
+  School, MIT). The app runs a Trio server on port 8050. The desktop sends it
+  a zip, over `adb forward` for USB or the phone's IP for Wi-Fi. The app
+  extracts it, reloads modules and KV, and rebuilds the root widget. A change
+  to `main.py` restarts the app. It needs a trio-based App subclass and a
+  `kivy-reloader.toml`. Android only.
+- **Flutter** reloads changed Dart libraries inside the running VM and keeps
+  the app's state. Kivy has no equivalent.
+
+Neither Kivy tool keeps the app's state: both rebuild the root widget. Both
+need code in the app and a network listener in it.
+
+## 3. Spikes (2026-12-05)
+
+Each spike edited a label in an installed **debug** build, sent the changed
+file without rebuilding, restarted the app, and saw the change on screen.
+
+| Target | How the file got there | Copy | Relaunch to running |
+|---|---|---|---|
+| Pixel 8a, Android 17, `android-safe-area` | `adb shell "run-as <pkg> sh -c 'cat > files/_python_bundle/app/main.py'"` | 0.6 s, with the restart | 1.5 s (`am start -W`) |
+| iPhone Air Simulator, iOS 27.0, `mobile-geometry` | Edited `main.kv` inside the installed `.app` (`simctl get_app_container`) | instant | 0.24 s plus app startup |
+| iPhone 18 Pro Max, iOS 27.2.1, `mobile-geometry` | `xcrun devicectl device copy to --domain-type appDataContainer`, the whole `app/` folder (280 KB) | 0.72 s | 1.6 s to Kivy's main loop |
+
+Findings:
+
+- **Android.** A debug APK is debuggable, so `run-as` can write the
+  extracted code in `files/_python_bundle/app/`. After the restart the app
+  logged `bundle up to date ..., skipping unpack`: the edit survived because
+  the on-device `VERSION` stamp still matched the APK's.
+- **Simulator.** After the edit, `codesign --verify` reports `a sealed resource
+  is missing or invalid`, but the Simulator does not enforce the seal and the
+  app ran the edit.
+- **iPhone.** The signed bundle cannot be changed, so the spike changed
+  `kivyforge_bootstrap.m` to use `~/Library/kivyforge-live/app` in place of
+  the bundled `app/` when it exists. The console printed `running from
+  .../Library/kivyforge-live/app/main.py`, and the new label showed. The spike
+  change was reverted.
+- **`run` itself.** Relaunching kills the app that `run` was following, so
+  that `run` exits 1 with `App terminated due to signal 9`. A watch loop must
+  own the launch and the log.
+- **Not spiked: the Android emulator.** It uses the same `adb` and `run-as`
+  path as a phone, so nothing in this design differs for it. PR 1's hardware
+  pass covers it (section 7).
+
+## 4. Decisions
+
+### 4.1 One flag on `run`
+
+```
+kivyforge run -p android|ios --watch [the usual target flags]
+```
+
+`--watch` builds, installs and launches as `run` does, follows the app's log,
+and then watches the project. On each save:
+
+1. The change is classified (4.2).
+2. If only app files changed, the staged app folder is sent to the installed
+   app (4.4) and the app is restarted. Otherwise a normal full build and
+   install runs.
+3. The app is relaunched and its log is followed again.
+
+`run` already owns installing, launching and following the log, so a new
+verb would duplicate all three.
+
+- **Mobile only.** `--watch` with a desktop platform is a usage error.
+- **Refused with `--watch`:** `--release` (release builds ship `.pyc` without
+  the source), `--smoke`, `--no-follow` (the loop never returns), and
+  `--no-build` (nothing records what the installed app was built from).
+- **Also refused:** a project whose `byte_compile` or `strip_source` applies
+  to **debug** builds. The copy would differ from what the build ships. The
+  message names the setting. This setting is rare, and refusing it is
+  simpler than byte-compiling on each sync.
+- **Errors do not end the watch.** A failed build, a failed copy, or an app
+  that crashes at launch prints its error and its log, and the next save tries
+  again. Each changed `.py` is compiled on the host first, so a syntax error
+  is reported without a send or a restart.
+- **Ctrl-C** ends the watch and leaves the app running, as `run`'s log follow
+  does today.
+- **Output.** The app's log is `run`'s product and goes to stdout. Every
+  `[watch]` line is progress and goes to stderr (AGENTS.md).
+
+### 4.2 What counts as "only app files"
+
+| Change | Result |
+|---|---|
+| Anything under `[tool.kivy].app_dir` | Send and restart |
+| `pyproject.toml`, `pylock.<platform>.toml`, or any file the config names: `include_files` sources, icon and splash sources, native artifacts, Android `src.java` and `src.kotlin` | Full build and install |
+| Anything else in the project | Ignored |
+
+The watcher polls file sizes and modification times every 0.5 s and waits
+for 0.3 s without changes before acting, so an editor's save of several files
+is one cycle. It skips `__pycache__`, `*.pyc`, dotfiles and editor temp files
+(`*~`, `*.swp`, `.#*`). Polling needs no new dependency and behaves the same
+on every host, and an `app_dir` is small enough that a scan is cheap.
+
+### 4.3 One function stages the app folder
+
+Today each backend lays out the bundled app folder its own way:
+
+- **Android:** `_copy_app` in `platforms/android/stage/bundle.py` copies
+  `app_dir` without `__pycache__`, installs the app's `.dist-info` in place of
+  any development egg-info (`bundle/app_metadata.py`), and writes the entry
+  launcher module.
+- **iOS:** the Xcode project references `app/`, a symlink to `app_dir`. A
+  build-phase script (`APP_METADATA_SCRIPT`, `ios/buildsettings.py`) then
+  replaces the egg-info with the `.dist-info` staged in `_kivyforge_meta/`.
+
+A new `stage_app_payload(config, platform, dest)` produces that folder, and
+both the full build and the watch call it. What `--watch` sends is then what
+a build ships. On iOS the build keeps its folder reference and script, and a
+test checks that the payload equals the app folder of a built `.app`.
+
+### 4.4 Sending the folder, per target
+
+Each sync sends the **whole** staged folder. That handles deleted and renamed
+files with no bookkeeping. The iPhone spike sent 280 KB in 0.72 s. Sending
+only changed files can come later if apps with large assets in `app_dir` turn
+out slow.
+
+**Android (phone and emulator).**
+
+- Send the folder through `adb` and swap it into `files/_python_bundle/app` in
+  one step under `run-as`: extract into `app.new`, remove `app`, rename. To
+  settle in PR 1: whether `adb exec-in run-as <pkg> tar x` can stream it
+  straight in, or the tar must go through `/data/local/tmp`.
+- Before the first send, check that `run-as` works. A build that isn't
+  debuggable gets a clear error, not a failed copy.
+- Restart: `am force-stop`, then the launcher intent from #252. Then follow
+  the new pid's logcat with the existing `_follow_app_log`.
+
+**iOS Simulator.**
+
+- rsync the folder into `<app container>/app` (`simctl get_app_container`).
+- Relaunch with `simctl launch --console-pty --terminate-running-process` as a
+  background child, not `run_foreground`, and stream its console.
+
+**iPhone.**
+
+- `devicectl device copy to` the app's data container at
+  `Library/kivyforge-live/<generation>/app`, then write
+  `Library/kivyforge-live/current` naming that generation. devicectl has no
+  delete command, so each sync writes a new generation and the app removes
+  the old ones (4.5).
+- Relaunch with `devicectl device process launch --console --terminate-existing`
+  as a background child. The previous console then exits non-zero, which is
+  expected, not an error.
+
+### 4.5 Stale copies
+
+A synced copy must never outlive a newer full install.
+
+**Android: the stamp also records the install.** `PythonBundle.unpackLocked`
+skips extraction when the on-device `VERSION` equals the APK's, and `VERSION`
+is a hash of the bundle's contents. Suppose you sync an edit, undo it in the
+editor, and run a plain `run`. That APK has the original `VERSION`, so
+extraction is skipped and the app keeps running the synced edit. The fix:
+the on-device stamp records `VERSION` plus the package's `lastUpdateTime`, so
+every install extracts again. That applies to every build, so a shipped app
+extracts once after each update. That costs one extraction per update, and
+it is also correct for any other tool that edits the extracted files.
+
+**iPhone: a build ID.**
+
+- Each build writes a new `KivyforgeBuildID` into Info.plist.
+- Each sync writes that ID, read from the built `.app` on the host, to
+  `Library/kivyforge-live/BASE`.
+- At startup the bootstrap uses the live copy only when `BASE` matches its
+  own Info.plist. Otherwise it deletes `Library/kivyforge-live`. That also
+  covers an install from Xcode.
+- When it does use the live copy, it deletes every generation but `current`.
+
+The override is compiled only into Debug builds, behind a new
+`KIVYFORGE_LIVE_SYNC=1` define. It goes next to the existing Debug-only
+`KIVYFORGE_CONSOLE_STDIO` in `managed_settings`. A shipped app has no such
+code path.
+
+**Simulator.** A full install replaces the `.app`, and the synced files with
+it.
+
+### 4.6 Not in this proposal
+
+- **Reloading KV in place, keeping state.** This could come later as an
+  opt-in: the same sync, plus a trigger file that a debug-only module in the
+  app watches. kaki and kivy-reloader show where the difficulty is: Factory
+  registrations, Clock events, and apps that load KV in unusual ways.
+- **Wi-Fi transport.** Everything goes over `adb`, `simctl` and `devicectl`,
+  which need a paired device. Nothing listens on a port, and no INTERNET
+  permission is needed.
+- **Sending only the changed files** (4.4).
+
+## 5. Failure codes
+
+These are proposed, to be confirmed against `report/diagnostics.py` in each
+PR:
+
+- `--watch` with a refused flag or platform: a usage error naming the flag.
+- `byte_compile` or `strip_source` applying to debug: a config error, exit 1.
+- `run-as` refused (not debuggable): exit 1, telling you to build debug.
+- A tool that will not start (`adb`, `xcrun`): `spawn_failure()`, exit 3.
+
+Inside the loop, a failed cycle prints its diagnostic and the watch
+continues. Only a failure before the first launch ends `run`.
+
+## 6. PRs
+
+Each PR has hermetic tests, a CHANGELOG entry under `[Unreleased]`, a
+hardware-checklist item and, after its pass, a test-matrix §7 row.
+
+0. **This proposal.**
+1. **Android:** `stage_app_payload` (Android side), the watcher and
+   classifier, the `run-as` send, `--watch` for Android, and the stamp change
+   in `PythonBundle.java`. Tests use a fake `adb` runner. Linux and Windows
+   hosts get Android `--watch` with no extra work.
+2. **iOS Simulator:** the iOS side of `stage_app_payload`, the rsync, and the
+   console child process.
+3. **iPhone:** the `KIVYFORGE_LIVE_SYNC` define, the bootstrap override with
+   generations and the build ID, and the `devicectl` send.
+
+## 7. Verification
+
+Hardware items to add to `hardware-checklist.toml`, one per PR. Each item
+edits a label, a `.kv` rule and a module imported by `main.py`, and deletes a
+file. It then checks that each change shows up after one save, and times
+save-to-screen.
+
+- **PR 1:** Pixel 8a, and the `kf_api35_arm64` AVD. Also check that a plain
+  `run` after a sync installs the APK's code, which tests the stamp change.
+- **PR 2:** an iOS 27 Simulator.
+- **PR 3:** an iPhone on iOS 27. Also check that an install from Xcode after a
+  sync runs the bundled code, which tests the build ID.
+
+## 8. Docs and changelog
+
+- A guide page: "Live preview with `run --watch`". It covers what restarts,
+  what triggers a full build, and that app state is lost on each restart.
+- `run`'s help text and the Android and iOS CLI specs.
+- `AGENTS.md`, under "Driving kivyforge from an agent": `--watch` never
+  returns, so agents should not use it.
