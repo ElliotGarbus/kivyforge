@@ -53,6 +53,7 @@ from .xcode import (
     CommandError,
     Device,
     SigningError,
+    SimulatorDevice,
     XcodeBuild,
     archive_command,
     build_command,
@@ -531,64 +532,17 @@ def ios_run(
     no_build: bool,
 ) -> None:
     """Build (unless --no-build), install, and launch the app."""
-    try:
-        config = load_config(project_root / "pyproject.toml")
-    except ConfigError as exc:
-        raise ToolchainError(exc.format()) from exc
-    config = with_version(config, version)
-
+    config = load_run_config(project_root, version)
     xb = XcodeBuild.from_config(config, project_root)
-    derived_data = xb.build_dir / "DerivedData"
 
     try:
         device: Device | None = None
-        if not no_build:
-            resolved_team_id: str | None = None
-            if target == "device":
-                resolved_team_id = preflight_signing(config, "device")
-                # run signs via its own xcodebuild invocation rather than going
-                # through ios_build, so the profile checks must repeat here.
-                # --no-build installs an already-signed .app: nothing to pre-empt.
-                preflight_profile(config, project_root, "device")
-                # Chosen before the build, so the build signs for this phone.
-                device = resolve_device_destination(destination)
-            prepare_build(
-                config,
-                project_root,
-                target=target,
-                arch=None,
-                no_verify_lock=False,
-                no_cache=False,
-                team_id=resolved_team_id,
-                events=PROGRESS_ONLY_EVENTS,
+        if no_build:
+            app = built_app(xb, target)
+        else:
+            app, device = build_for_run(
+                config, project_root, target=target, destination=destination
             )
-            click.echo(f"xcodebuild build ({target}) ...", err=True)
-            run_command(
-                build_command(
-                    xb,
-                    target,
-                    derived_data_path=derived_data,
-                    signing_identity=resolve_signing_identity(config)
-                    if target == "device"
-                    else None,
-                    team_id=resolved_team_id,
-                    allow_provisioning_updates=(
-                        config.ios_required.signing.auto_signing and target == "device"
-                    ),
-                    device_udid=device.udid if device is not None else None,
-                )
-            )
-
-        app = product_app_path(derived_data, xb.scheme, target)
-        if not app.exists():
-            raise ToolchainError(
-                f"built app not found at {app}.\n"
-                "  Run without --no-build, or open the project in Xcode and build "
-                "once to populate DerivedData."
-            )
-        if not no_build:
-            _verify_includes(verify_app, config, xb, app)
-
         bundle_id = config.ios_required.bundle_id
         if target == "simulator":
             _run_simulator(destination, app, bundle_id)
@@ -602,6 +556,81 @@ def ios_run(
         raise ToolchainError.wrap(exc) from exc
 
 
+def load_run_config(project_root: Path, version: ResolvedVersion | None) -> Config:
+    """``pyproject.toml`` as ``run`` builds it, with the resolved version."""
+    try:
+        config = load_config(project_root / "pyproject.toml")
+    except ConfigError as exc:
+        raise ToolchainError(exc.format()) from exc
+    return with_version(config, version)
+
+
+def built_app(xb: XcodeBuild, target: str) -> Path:
+    """The ``.app`` the last ``run`` build left in DerivedData."""
+    app = product_app_path(xb.build_dir / "DerivedData", xb.scheme, target)
+    if not app.exists():
+        raise ToolchainError(
+            f"built app not found at {app}.\n"
+            "  Run without --no-build, or open the project in Xcode and build "
+            "once to populate DerivedData."
+        )
+    return app
+
+
+def build_for_run(
+    config: Config,
+    project_root: Path,
+    *,
+    target: str,
+    destination: str | None,
+) -> tuple[Path, Device | None]:
+    """Build the ``.app`` that ``run`` installs; return it and, for a device, it.
+
+    Raises :class:`SigningError` and :class:`CommandError` unwrapped: the
+    caller wraps them, once, at its own boundary.
+    """
+    xb = XcodeBuild.from_config(config, project_root)
+    device: Device | None = None
+    resolved_team_id: str | None = None
+    if target == "device":
+        resolved_team_id = preflight_signing(config, "device")
+        # run signs via its own xcodebuild invocation rather than going
+        # through ios_build, so the profile checks must repeat here.
+        # --no-build installs an already-signed .app: nothing to pre-empt.
+        preflight_profile(config, project_root, "device")
+        # Chosen before the build, so the build signs for this phone.
+        device = resolve_device_destination(destination)
+    prepare_build(
+        config,
+        project_root,
+        target=target,
+        arch=None,
+        no_verify_lock=False,
+        no_cache=False,
+        team_id=resolved_team_id,
+        events=PROGRESS_ONLY_EVENTS,
+    )
+    click.echo(f"xcodebuild build ({target}) ...", err=True)
+    run_command(
+        build_command(
+            xb,
+            target,
+            derived_data_path=xb.build_dir / "DerivedData",
+            signing_identity=resolve_signing_identity(config)
+            if target == "device"
+            else None,
+            team_id=resolved_team_id,
+            allow_provisioning_updates=(
+                config.ios_required.signing.auto_signing and target == "device"
+            ),
+            device_udid=device.udid if device is not None else None,
+        )
+    )
+    app = built_app(xb, target)
+    _verify_includes(verify_app, config, xb, app)
+    return app, device
+
+
 def ios_list_devices() -> None:
     for builder in (simctl_list, devicectl_list):
         proc = run_command(builder(), check=False)
@@ -610,6 +639,16 @@ def ios_list_devices() -> None:
 
 
 def _run_simulator(destination: str | None, app: Path, bundle_id: str) -> None:
+    device = open_simulator(destination)
+    label = f"{device.name} ({device.udid})"
+    click.echo(f"Installing on simulator {label} ...", err=True)
+    run_command(simctl_install(device.udid, app))
+    click.echo(f"Launching {bundle_id} ...", err=True)
+    run_foreground(simctl_launch(device.udid, bundle_id))
+
+
+def open_simulator(destination: str | None) -> SimulatorDevice:
+    """The simulator ``run`` targets, booted and, if kivyforge booted it, shown."""
     device = resolve_simulator_destination(destination)
     label = f"{device.name} ({device.udid})"
     # Progress, so stderr: stdout belongs to the app console launched below,
@@ -630,10 +669,7 @@ def _run_simulator(destination: str | None, app: Path, bundle_id: str) -> None:
             "Simulator (earlier Xcode) and select the device.",
             err=True,
         )
-    click.echo(f"Installing on simulator {label} ...", err=True)
-    run_command(simctl_install(device.udid, app))
-    click.echo(f"Launching {bundle_id} ...", err=True)
-    run_foreground(simctl_launch(device.udid, bundle_id))
+    return device
 
 
 def _run_device(device: Device, app: Path, bundle_id: str) -> None:

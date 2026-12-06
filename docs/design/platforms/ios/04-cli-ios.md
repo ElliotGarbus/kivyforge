@@ -169,6 +169,7 @@ Flags:
 - `--destination NAME_OR_UDID` (which specific simulator or device to target, by name or UDID; default: most recently used simulator when `--simulator`, first connected device when `--device`)
 - `--list-devices` (print available simulators and devices, exit)
 - `--no-build` (skip the implicit build step; just install + launch the already-compiled app)
+- `--watch` (2026-12, Simulator only: after the launch, watch the project and, on each save under `app_dir`, copy the staged app folder into the installed bundle's `app/` and relaunch; a save to a build input runs a full build and install instead. Rejected with `--device`, `--no-build`, `--list-devices`. Design: [run-watch-proposal](../../dev/run-watch-proposal.md).)
 
 > **Note:** `--device` and `--destination` serve different roles and must not be conflated. `--device` is a boolean mode selector (iphoneos SDK); `--destination` is a string option naming the exact target. This mirrors xcodebuild's own `-destination` vocabulary.
 

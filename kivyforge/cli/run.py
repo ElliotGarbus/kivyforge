@@ -98,10 +98,10 @@ from ._version import (
     "--watch",
     is_flag=True,
     help=(
-        "Android: after the launch, watch the project. A change to the app's "
-        "own files is sent to the installed debug build and the app restarts, "
-        "with no Gradle build; any other change runs a full build. Ctrl-C to "
-        "stop."
+        "Android and the iOS Simulator: after the launch, watch the project. "
+        "A change to the app's own files is sent to the installed debug build "
+        "and the app restarts, with no build; any other change runs a full "
+        "build. Ctrl-C to stop."
     ),
 )
 @version_options
@@ -180,6 +180,7 @@ def _run(
     if watch:
         _check_watch(
             backend.name,
+            target,
             {
                 "--list-devices": list_devices,
                 "--no-build": no_build,
@@ -312,6 +313,12 @@ def _run(
         ios_list_devices()
         return
 
+    if watch:
+        from ..platforms.ios.live import ios_watch
+
+        ios_watch(project_root, version=resolve(), destination=destination)
+        return
+
     backend.run(
         project_root,
         version=resolve(),
@@ -323,13 +330,14 @@ def _run(
     )
 
 
-def _check_watch(platform: str, conflicts: dict[str, bool]) -> None:
+def _check_watch(platform: str, target: str, conflicts: dict[str, bool]) -> None:
     """Refuse what ``--watch`` cannot combine with (run-watch-proposal.md §4.1)."""
-    if platform == "ios":
+    if platform == "ios" and target == "device":
         raise ToolchainError(
-            "--watch is Android-only for now; iOS support is planned (issue #247)."
+            "--watch runs on the iOS Simulator for now; iPhone support is "
+            "planned (issue #247). Pass --simulator, or drop --watch."
         )
-    if platform != "android":
+    if platform not in ("android", "ios"):
         raise ToolchainError(
             f"--watch is for mobile targets; `run -p {platform}` already starts "
             "the app from the staged tree, so run it again after a change."

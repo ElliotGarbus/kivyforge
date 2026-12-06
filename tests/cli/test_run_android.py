@@ -412,12 +412,30 @@ class TestWatch:
         assert result.exit_code == 1
         assert f"--watch cannot be combined with {flag}" in result.output
 
-    def test_ios_is_not_supported_yet(self, runner, fake_project_root, monkeypatch):
+    def test_ios_simulator_dispatches_to_the_watch(
+        self, runner, fake_project_root, monkeypatch
+    ):
+        from kivyforge.platforms.ios import live
+
         backend = _FakeBackend("ios")
         _patch_resolve_target(monkeypatch, backend, fake_project_root)
-        result = runner.invoke(run_cmd, ["--watch"])
+        calls: list[dict] = []
+        monkeypatch.setattr(
+            live, "ios_watch", lambda project_root, **kw: calls.append(kw)
+        )
+        result = runner.invoke(run_cmd, ["--watch", "--destination", "iPhone Air"])
+        assert result.exit_code == 0, result.output
+        assert calls[0]["destination"] == "iPhone Air"
+        assert backend.run_calls == []
+
+    def test_ios_device_is_not_supported_yet(
+        self, runner, fake_project_root, monkeypatch
+    ):
+        backend = _FakeBackend("ios")
+        _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        result = runner.invoke(run_cmd, ["--watch", "--device"])
         assert result.exit_code == 1
-        assert "Android-only for now" in result.output
+        assert "iPhone support is planned" in result.output
         assert backend.run_calls == []
 
     @pytest.mark.parametrize("name", ["linux", "macos", "windows"])

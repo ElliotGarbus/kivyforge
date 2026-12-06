@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### iOS Simulator: live preview with `run --watch`
+
+- **Added:** `kivyforge run -p ios --watch` does the same on the iOS
+  Simulator: build, install and launch, then on each save under `app_dir`
+  copy the app folder into the installed app and restart it, about 0.2 s from
+  save to relaunch. A change to `pyproject.toml`, the lock or any file the iOS
+  config names runs a full build. The app's console output follows in the
+  terminal between restarts, as with a plain `run`. Ctrl-C stops watching and
+  leaves the app running. `--watch --device` (an iPhone) is refused for now;
+  it is planned (#247).
+
 ### Android: live preview with `run --watch`
 
 - **Added:** `kivyforge run -p android --watch` builds, installs and launches
@@ -18,7 +29,8 @@
   `adb` with `run-as`, which only a debuggable build allows. It is refused
   with `--release`, `--smoke`, `--no-follow`, `--no-build` and
   `--list-devices`, and when `byte_compile` or `strip_source` applies to debug
-  builds. iOS support is planned (#247).
+  builds. See the iOS Simulator entry below; iPhone support is planned
+  (#247).
 - **Changed:** an Android app now unpacks its Python bundle again after every
   install, even when the bundle's content is unchanged. The stamp the app
   compares now records the installed APK as well as the bundle's content
