@@ -388,6 +388,43 @@ pass = [
 record = ["Simulator model and iOS version; Xcode version.", "Seconds from save to the new text."]
 
 [[item]]
+id = "ios-device-run-watch"
+title = "iPhone: `run --watch` sends app changes to a debug build and restarts it, and a later install wins"
+status = "runnable"
+hosts = ["macos"]
+target = "iOS device `arm64`"
+tier = "T4 + T5"
+needs = [
+    "An iPhone or iPad paired with this Mac and listed by `xcrun devicectl list devices`, unlocked, with the screen on.",
+    "An Apple ID signed into Xcode whose team is passed in `KIVYFORGE_TEAM_ID`.",
+]
+# The edits are made by hand while `run --watch` keeps running in its own
+# terminal. They change the example, so the last steps put it back: never
+# commit them. The phone shows the label; the terminal shows the app's log.
+commands = [
+    "cd examples/mobile/hello-kivy",
+    "kivyforge run -p ios --device --watch",
+    "git checkout -- src && git clean -fd -- src",
+    "kivyforge run -p ios --device --watch",
+    "kivyforge open -p ios",
+    "git checkout -- src && git clean -fd -- src",
+]
+pass = [
+    "The first `run --device --watch` builds, signs, installs and launches the app, and prints `[watch] watching src/ and the build inputs`; the app's Kivy log follows.",
+    "Change `text=\"Hello Kivy\"` in `src/main.py` and save: one `sent ... and restarted` line, the log shows a `kivyforge: running the files ... sent (g...)` line, and the new text is on the phone within about 4 s of the save.",
+    "Add `src/extra.py` holding `TITLE = \"From extra\"`, import it in `src/main.py` and pass `text=TITLE`: the phone shows `From extra`.",
+    "Delete `src/extra.py` and its two uses: the app still starts and shows the text from `main.py`.",
+    "Restarts print no `KeyboardInterrupt` traceback and no `bootstrap fatal` line; only a real error in the app does.",
+    "Save `pyproject.toml` unchanged (touch it): `[watch] pyproject.toml changed: full build`, and the relaunched app's log has no `running the files` line until the next save.",
+    "Ctrl-C prints `[watch] stopped watching; the app is still running` and the app stays up.",
+    "After the first `git checkout`, start the watch again, save one edit so the phone runs sent files, then Ctrl-C. In the Xcode project `kivyforge open` opened, press Run: the phone shows `Hello Kivy` from the Xcode build, and its log has no `running the files` line.",
+]
+record = [
+    "Device model and iOS version; Xcode version; USB or network (`devicectl list devices` names the transport).",
+    "Seconds from save to the new text.",
+]
+
+[[item]]
 id = "android-doctor-accel-windows"
 title = "Android: `doctor` reports the emulator's own acceleration verdict on Windows"
 status = "runnable"

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-### iOS Simulator: live preview with `run --watch`
+### iOS: live preview with `run --watch`
 
 - **Added:** `kivyforge run -p ios --watch` does the same on the iOS
   Simulator: build, install and launch, then on each save under `app_dir`
@@ -10,8 +10,18 @@
   save to relaunch. A change to `pyproject.toml`, the lock or any file the iOS
   config names runs a full build. The app's console output follows in the
   terminal between restarts, as with a plain `run`. Ctrl-C stops watching and
-  leaves the app running. `--watch --device` (an iPhone) is refused for now;
-  it is planned (#247).
+  leaves the app running.
+- **Added:** `run -p ios --device --watch` does it on an iPhone or iPad, over
+  USB or the network: about 1 s to send and restart, then the app's own
+  start-up. The signed app cannot change, so the files go into the app's data
+  container, and the debug build runs them in place of its bundled `app/`.
+  Any later install, from kivyforge or Xcode, makes the app ignore and delete
+  them.
+- **Changed:** Debug iOS builds now define `KIVYFORGE_LIVE_SYNC`, which
+  compiles that override into the bootstrap. At start-up a debug build looks
+  for `Library/kivyforge-live` in its data container and, when there is
+  nothing there, runs as before. Release builds, and so anything you
+  package, do not contain the code. Nothing to migrate.
 
 ### Android: live preview with `run --watch`
 
@@ -29,8 +39,7 @@
   `adb` with `run-as`, which only a debuggable build allows. It is refused
   with `--release`, `--smoke`, `--no-follow`, `--no-build` and
   `--list-devices`, and when `byte_compile` or `strip_source` applies to debug
-  builds. See the iOS Simulator entry below; iPhone support is planned
-  (#247).
+  builds. See the iOS entry above.
 - **Changed:** an Android app now unpacks its Python bundle again after every
   install, even when the bundle's content is unchanged. The stamp the app
   compares now records the installed APK as well as the bundle's content

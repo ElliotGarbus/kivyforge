@@ -33,6 +33,13 @@
  *       (Release) they go to the Apple system log, CPython's iOS default:
  *       a shipped app has no console, and the log is where a traceback can
  *       be recovered from. Issue #210.
+ *
+ *   KIVYFORGE_LIVE_SYNC=1
+ *       Set for the Debug configuration only. On an iPhone the signed bundle
+ *       cannot change, so `run --watch` sends the app's files into the data
+ *       container instead, and _live_app_path() below runs them in place of
+ *       the bundled app/ (run-watch-proposal.md 4.4, 4.5). A Release build,
+ *       and so a shipped app, has no such code path.
  */
 
 /* ── common ─────────────────────────────────────────────────────────────── */
@@ -111,12 +118,86 @@ static void kivyforge_register_native_modules(void) {
     }
 }
 
+#if defined(KIVYFORGE_LIVE_SYNC)
+/* `run --watch` on an iPhone writes each send as a new generation,
+ * Library/kivyforge-live/g<20 digits>/, holding app/ and a MANIFEST:
+ *
+ *     kivyforge-live 1
+ *     base <the bundle's container folder when the files were sent>
+ *     <size> <path under app/>      (one line per file)
+ *
+ * devicectl cannot delete, and does not overwrite a file inside a folder it
+ * copies, so every send writes only new paths and the app cleans up. A
+ * generation is used only if its base is this install's container folder,
+ * which every install changes (from Xcode too), so sent files never outlive
+ * a newer install; and only if every listed file is there at its size, so a
+ * copy cut off part way is never run. */
+static BOOL _live_generation_ok(NSString *generation, NSString *base) {
+    NSString *manifest = [NSString
+        stringWithContentsOfFile:[generation stringByAppendingPathComponent:@"MANIFEST"]
+                        encoding:NSUTF8StringEncoding
+                           error:nil];
+    if (manifest == nil) return NO;
+    NSArray<NSString *> *lines = [manifest componentsSeparatedByString:@"\n"];
+    if (lines.count < 2 || ![lines[0] isEqualToString:@"kivyforge-live 1"] ||
+        ![lines[1] isEqualToString:[@"base " stringByAppendingString:base]])
+        return NO;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *app = [generation stringByAppendingPathComponent:@"app"];
+    for (NSUInteger i = 2; i < lines.count; i++) {
+        NSString *line = lines[i];
+        if (line.length == 0) continue;
+        NSRange space = [line rangeOfString:@" "];
+        if (space.location == NSNotFound) return NO;
+        long long size = [[line substringToIndex:space.location] longLongValue];
+        NSString *rel = [line substringFromIndex:space.location + 1];
+        NSDictionary *attrs = [fm attributesOfItemAtPath:[app stringByAppendingPathComponent:rel]
+                                                   error:nil];
+        if (attrs == nil || (long long)[attrs fileSize] != size) return NO;
+    }
+    return YES;
+}
+
+/* The newest usable generation's app/, or nil for the bundled one. Every
+ * other entry under kivyforge-live is removed. */
+static NSString *_live_app_path(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *library = NSSearchPathForDirectoriesInDomains(
+        NSLibraryDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *live = [library stringByAppendingPathComponent:@"kivyforge-live"];
+    NSArray<NSString *> *names = [fm contentsOfDirectoryAtPath:live error:nil];
+    if (names.count == 0) return nil;
+    NSString *base = [[[[NSBundle mainBundle] bundlePath]
+        stringByDeletingLastPathComponent] lastPathComponent];
+    NSString *chosen = nil;
+    for (NSString *name in [[names sortedArrayUsingSelector:@selector(compare:)]
+                               reverseObjectEnumerator]) {
+        if ([name hasPrefix:@"g"] &&
+            _live_generation_ok([live stringByAppendingPathComponent:name], base)) {
+            chosen = name;
+            break;
+        }
+    }
+    for (NSString *name in names) {
+        if (![name isEqualToString:chosen])
+            [fm removeItemAtPath:[live stringByAppendingPathComponent:name] error:nil];
+    }
+    if (chosen == nil) return nil;
+    NSLog(@"kivyforge: running the files `run --watch` sent (%@)", chosen);
+    return [[live stringByAppendingPathComponent:chosen] stringByAppendingPathComponent:@"app"];
+}
+#endif
+
 /* Shared Python initialisation — no SDL dependency. */
 static void _run_python(void) {
     NSString *resourcePath = [[NSBundle mainBundle] resourcePath];
     NSString *pythonHome   = [resourcePath stringByAppendingPathComponent:@"python"];
     NSString *appPath      = [resourcePath stringByAppendingPathComponent:
                                   [NSString stringWithUTF8String:_g_args.app_dir]];
+#if defined(KIVYFORGE_LIVE_SYNC)
+    NSString *liveApp = _live_app_path();
+    if (liveApp != nil) appPath = liveApp;
+#endif
     NSString *pipDeps      = [resourcePath stringByAppendingPathComponent:@"pip-deps"];
     NSString *pyVer        = [NSString stringWithUTF8String:_g_args.python_ver];
 

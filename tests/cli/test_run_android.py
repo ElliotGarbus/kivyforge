@@ -426,16 +426,23 @@ class TestWatch:
         result = runner.invoke(run_cmd, ["--watch", "--destination", "iPhone Air"])
         assert result.exit_code == 0, result.output
         assert calls[0]["destination"] == "iPhone Air"
+        assert calls[0]["target"] == "simulator"
         assert backend.run_calls == []
 
-    def test_ios_device_is_not_supported_yet(
+    def test_ios_device_dispatches_to_the_watch(
         self, runner, fake_project_root, monkeypatch
     ):
+        from kivyforge.platforms.ios import live
+
         backend = _FakeBackend("ios")
         _patch_resolve_target(monkeypatch, backend, fake_project_root)
+        calls: list[dict] = []
+        monkeypatch.setattr(
+            live, "ios_watch", lambda project_root, **kw: calls.append(kw)
+        )
         result = runner.invoke(run_cmd, ["--watch", "--device"])
-        assert result.exit_code == 1
-        assert "iPhone support is planned" in result.output
+        assert result.exit_code == 0, result.output
+        assert calls[0]["target"] == "device"
         assert backend.run_calls == []
 
     @pytest.mark.parametrize("name", ["linux", "macos", "windows"])
