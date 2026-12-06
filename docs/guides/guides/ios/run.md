@@ -5,6 +5,8 @@ sources:
   - docs/design/platforms/ios/08-signing-prerequisites-ios.md
   - docs/design/platforms/ios/05-xcode-project-generation.md
   - FAQ.md
+  - kivyforge/platforms/ios/live.py
+  - kivyforge/live/loop.py
 ---
 
 # Run your iOS app on the simulator or a device
@@ -47,6 +49,45 @@ needs no signing, and on a connected iPhone or iPad, which does.
     symbolic link. After you edit Python source, pressing Run in Xcode picks up
     the change without rerunning kivyforge. Run `kivyforge build` again when you
     change `pyproject.toml`.
+
+## Preview changes as you save
+
+On the Simulator, `--watch` keeps `run` going after the launch. Each time you
+save a file in your `[tool.kivy].app_dir`, kivyforge copies the app's files into
+the installed app and restarts it, with no Xcode build:
+
+```bash
+kivyforge run -p ios --watch
+```
+
+`run` prints a `[watch]` line for each change, and the app's console output
+follows between them:
+
+```text
+[watch] src/main.py changed: sending the app
+[watch] sent 5 files (231 KB) and restarted org.example.myapp in 0.2 s
+```
+
+- **Python, KV and data files under `app_dir`** are sent. The whole folder
+  goes each time, so deleted and renamed files are handled too.
+- **`pyproject.toml`, the lock, and files the iOS config names**, such as the
+  icon or `include_files`, need a new build. Saving one of these runs a full
+  build and install instead.
+- **Anything else**, such as a README, is ignored.
+- A Python file with a syntax error is reported and not sent. This check runs
+  only when your Python is at least as new as the app's; otherwise the file is
+  sent, and the app's traceback shows in the console.
+- A failed send or build is reported and the watch continues. Save again to
+  retry.
+
+Press Ctrl+C to stop watching. The app keeps running with the files it was
+last sent. A later `run` without `--watch` installs a fresh build, which
+replaces them.
+
+`--watch` restarts the app rather than reloading it in place, so the app
+starts from its first screen each time. It runs on the Simulator only for now:
+support for an iPhone is planned. It can't be combined with `--device`,
+`--no-build` or `--list-devices`.
 
 ## Run on a device
 

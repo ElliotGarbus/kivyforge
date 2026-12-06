@@ -178,9 +178,19 @@ and only a device paired with this host can receive code.
 
 **iOS Simulator.**
 
-- rsync the folder into `<app container>/app` (`simctl get_app_container`).
-- Relaunch with `simctl launch --console-pty --terminate-running-process` as a
-  background child, not `run_foreground`, and stream its console.
+- Settled in PR 2: the folder is staged in Python beside the installed
+  bundle's `app/` (`simctl get_app_container`; the path moves with each
+  install), then swapped in, as on Android. No rsync: the container is a
+  local folder, and a staging failure then leaves the installed app as it
+  was. `app` is a reserved `include_files` destination on iOS, so replacing
+  the folder cannot remove an include.
+- The app's console is `simctl launch --console --terminate-running-process`
+  as a background child in its own session, not `run_foreground`.
+  `--console-pty` is not needed with no terminal attached. The simctl client
+  ignores SIGTERM (the first version waited 5 s per restart for it); SIGINT
+  ends the client and the app at once, and is what a restart sends; SIGKILL
+  ends only the client, and is what Ctrl-C sends, so the app keeps running.
+  `simctl terminate` follows a restart's SIGINT for the case with no console.
 
 **iPhone.**
 

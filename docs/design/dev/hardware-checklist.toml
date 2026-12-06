@@ -357,6 +357,37 @@ pass = [
 record = ["AVD name, image and API level; host OS.", "Seconds from save to the new title."]
 
 [[item]]
+id = "ios-sim-run-watch"
+title = "iOS Simulator: `run --watch` sends app changes to the installed app and restarts it"
+status = "runnable"
+hosts = ["macos"]
+target = "iOS Simulator"
+tier = "T4"
+needs = [
+    "Xcode with an iOS Simulator runtime (`kivyforge run -p ios --list-devices` shows one).",
+]
+# The edits are made by hand while `run --watch` keeps running in its own
+# terminal. They change the example, so the last steps put it back: never
+# commit them. hello-kivy builds its window in Python, with no KV.
+commands = [
+    "cd examples/mobile/hello-kivy",
+    "kivyforge run -p ios --watch",
+    "git checkout -- src && git clean -fd -- src",
+    "kivyforge run -p ios",
+]
+pass = [
+    "The first `run --watch` builds, launches the app, and prints `[watch] watching src/ and the build inputs`; the app's Kivy log follows.",
+    "Change `text=\"Hello Kivy\"` in `src/main.py` and save: one `sent ... and restarted` line, no xcodebuild output, and the new text on the Simulator within about 2 s of the save.",
+    "Add `src/extra.py` holding `TITLE = \"From extra\"`, import it in `src/main.py` and pass `text=TITLE`: the Simulator shows `From extra`.",
+    "Delete `src/extra.py` and its two uses: the app still starts, and `ls \"$(xcrun simctl get_app_container booted org.kivy.hello-kivy app)/app\"` no longer lists `extra.py`.",
+    "Add `raise RuntimeError(\"boom\")` before `HelloKivyApp().run()` and save: the traceback shows in the terminal and the watch keeps going. Remove it: the next save is sent and the app runs.",
+    "Save `pyproject.toml` unchanged (touch it): `[watch] pyproject.toml changed: full build`, an xcodebuild build, and the app relaunches.",
+    "Ctrl-C prints `[watch] stopped watching; the app is still running`, the app stays up, and `pgrep -fl 'simctl launch'` finds nothing.",
+    "After `git checkout`, the plain `run` shows `Hello Kivy` again: a new install replaced the files `--watch` sent.",
+]
+record = ["Simulator model and iOS version; Xcode version.", "Seconds from save to the new text."]
+
+[[item]]
 id = "android-doctor-accel-windows"
 title = "Android: `doctor` reports the emulator's own acceleration verdict on Windows"
 status = "runnable"
