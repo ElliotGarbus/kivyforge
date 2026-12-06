@@ -289,6 +289,74 @@ pass = [
 record = ["Phone model and Android version.", "Host OS (the item runs from any host)."]
 
 [[item]]
+id = "android-run-watch"
+title = "Android: `run --watch` sends app changes to a phone and restarts it, over USB and wireless debugging"
+status = "runnable"
+hosts = ["windows", "macos", "linux"]
+target = "Android `arm64_v8a` (physical device)"
+tier = "T4 + T5"
+needs = [
+    "An arm64 Android phone with USB debugging on, authorized for this host (`adb devices` shows `device`).",
+    "For the wireless half: Android 11 or later, on the same network as the host, with wireless debugging on.",
+    "The phone unlocked with the screen on and no notification shade open.",
+    "JDK 17, Android SDK and the pinned NDK: `kivyforge doctor -p android` passes.",
+]
+# The edits are made by hand in an editor while `run --watch` keeps running in
+# its own terminal; each pass line names one. They change the example, so the
+# last step puts it back: never commit them. A save counts once the terminal
+# prints `[watch] sent N files ... and restarted`.
+commands = [
+    "cd examples/mobile/android-safe-area",
+    "kivyforge lock -p android",
+    "kivyforge run -p android --device --watch",
+    "git checkout -- src && git clean -fd -- src",
+    "kivyforge run -p android --device --no-follow",
+    "adb pair <ip:pairing-port> && adb connect <ip:port>",
+    "kivyforge run -p android --watch --serial <ip:port>",
+    "git checkout -- src",
+]
+pass = [
+    "The first `run --watch` builds, launches the app, prints `[watch] watching src/ and the build inputs`, and the app's log follows on stdout.",
+    "Change the title `text: \"Safe area\"` in the KV string of `src/main.py` and save: one `sent ... and restarted` line, no Gradle output, and the new title on the phone within about 3 s of the save.",
+    "Add `src/extra.py` holding `TITLE = \"From extra\"`, add `#:import extra extra` as the first line of the KV string, and set the title to `text: extra.TITLE`: the phone shows `From extra`.",
+    "Delete `src/extra.py` and its two uses: the app still starts, and `adb shell run-as org.kivyforge.safearea ls files/_python_bundle/app` no longer lists `extra.py`.",
+    "Type a syntax error into `src/main.py` and save: `[watch] syntax error, not sent: src/main.py:<line>` and the app keeps running. Fix it: the next save is sent.",
+    "Save `pyproject.toml` unchanged (touch it): `[watch] pyproject.toml changed: full build`, a Gradle build, and the app relaunches.",
+    "Ctrl-C prints `[watch] stopped watching; the app is still running` and the app stays up.",
+    "After `git checkout`, the plain `run --no-follow` shows `Safe area` again: a new install replaced the files `--watch` sent.",
+    "Over wireless debugging, a title edit is sent and shows on the phone the same way.",
+]
+record = [
+    "Phone model and Android version; host OS.",
+    "Seconds from save to the new title, over USB and over Wi-Fi.",
+]
+
+[[item]]
+id = "android-run-watch-emulator"
+title = "Android: `run --watch` sends app changes to an emulator and restarts it"
+status = "runnable"
+hosts = ["windows", "macos", "linux"]
+target = "Android emulator (AVD)"
+tier = "T4"
+needs = [
+    "An AVD with an image matching the host (arm64 on Apple silicon, x86_64 elsewhere); `kivyforge run -p android --list-devices` names it.",
+    "JDK 17, Android SDK, the emulator package and the pinned NDK: `kivyforge doctor -p android` passes.",
+]
+# The same edits as android-run-watch, on the emulator.
+commands = [
+    "cd examples/mobile/android-safe-area",
+    "kivyforge lock -p android",
+    "kivyforge run -p android --emulator --avd <avd> --watch",
+    "git checkout -- src && git clean -fd -- src",
+    "kivyforge run -p android --emulator --avd <avd> --no-follow",
+]
+pass = [
+    "Every `android-run-watch` pass line up to Ctrl-C holds on the emulator.",
+    "After `git checkout`, the plain `run --no-follow` shows `Safe area` again.",
+]
+record = ["AVD name, image and API level; host OS.", "Seconds from save to the new title."]
+
+[[item]]
 id = "android-doctor-accel-windows"
 title = "Android: `doctor` reports the emulator's own acceleration verdict on Windows"
 status = "runnable"
