@@ -2,6 +2,30 @@
 
 ## [v0.1.4](https://github.com/ElliotGarbus/kivyforge/tree/v0.1.4) - 2026-12-06
 
+### Android: live preview with `run --watch`
+
+- **Added:** `kivyforge run -p android --watch` builds, installs and launches
+  the debug build, follows the app's log, and then watches the project. When
+  a saved change touches only files under `app_dir`, it sends the app folder
+  to the installed app and restarts it, with no Gradle build: about 2 s from
+  save to screen on a Pixel 8a. A change to `pyproject.toml`, the lock, or any
+  file the Android config names (icons, splash, `include_files` sources,
+  native archives, Java and Kotlin sources) runs a full build instead. A
+  failed build, send or launch does not end the watch; the next save tries
+  again. Ctrl-C stops watching and leaves the app running. It works on a
+  phone over USB or wireless debugging and on the emulator, needs no change
+  to the app, and adds no network listener or permission: files travel over
+  `adb` with `run-as`, which only a debuggable build allows. It is refused
+  with `--release`, `--smoke`, `--no-follow`, `--no-build` and
+  `--list-devices`, and when `byte_compile` or `strip_source` applies to debug
+  builds. See the iOS entry below.
+- **Changed:** an Android app now unpacks its Python bundle again after every
+  install, even when the bundle's content is unchanged. The stamp the app
+  compares now records the installed APK as well as the bundle's content
+  hash, so files `--watch` sent cannot outlive a reinstall. A shipped app
+  unpacks once after each update, which it already did whenever the bundle
+  changed. Nothing to migrate.
+
 ### iOS: live preview with `run --watch`
 
 - **Added:** `kivyforge run -p ios --watch` does the same on the iOS
@@ -22,30 +46,6 @@
   for `Library/kivyforge-live` in its data container and, when there is
   nothing there, runs as before. Release builds, and so anything you
   package, do not contain the code. Nothing to migrate.
-
-### Android: live preview with `run --watch`
-
-- **Added:** `kivyforge run -p android --watch` builds, installs and launches
-  the debug build, follows the app's log, and then watches the project. When
-  a saved change touches only files under `app_dir`, it sends the app folder
-  to the installed app and restarts it, with no Gradle build: about 2 s from
-  save to screen on a Pixel 8a. A change to `pyproject.toml`, the lock, or any
-  file the Android config names (icons, splash, `include_files` sources,
-  native archives, Java and Kotlin sources) runs a full build instead. A
-  failed build, send or launch does not end the watch; the next save tries
-  again. Ctrl-C stops watching and leaves the app running. It works on a
-  phone over USB or wireless debugging and on the emulator, needs no change
-  to the app, and adds no network listener or permission: files travel over
-  `adb` with `run-as`, which only a debuggable build allows. It is refused
-  with `--release`, `--smoke`, `--no-follow`, `--no-build` and
-  `--list-devices`, and when `byte_compile` or `strip_source` applies to debug
-  builds. See the iOS entry above.
-- **Changed:** an Android app now unpacks its Python bundle again after every
-  install, even when the bundle's content is unchanged. The stamp the app
-  compares now records the installed APK as well as the bundle's content
-  hash, so files `--watch` sent cannot outlive a reinstall. A shipped app
-  unpacks once after each update, which it already did whenever the bundle
-  changed. Nothing to migrate.
 
 ### Android: an icon tap after `run` resumes the app
 
