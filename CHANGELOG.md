@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.4](https://github.com/ElliotGarbus/kivyforge/tree/v0.1.4) - 2026-12-06
 
 ### iOS: live preview with `run --watch`
 
