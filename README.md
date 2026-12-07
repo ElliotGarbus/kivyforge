@@ -140,6 +140,7 @@ Depend on Kivy 3 in `[project].dependencies`, for example
 kivyforge init -p ios                 # add [tool.kivy] and [tool.kivy.ios]
 kivyforge lock -p ios                 # write pylock.ios.toml
 kivyforge run -p ios --simulator      # build, install, and launch
+kivyforge run -p ios --watch          # same, then resend and restart on each save
 kivyforge open -p ios                 # or open the generated project in Xcode
 kivyforge package -p ios              # dist/ios/<name>-<version>.ipa
 ```
@@ -153,6 +154,7 @@ Running on a device and `package` need signing; see
 kivyforge init -p android             # add [tool.kivy] and [tool.kivy.android]
 kivyforge lock -p android             # write pylock.android.toml
 kivyforge run -p android              # build, install, launch, and follow the log
+kivyforge run -p android --watch      # same, then resend and restart on each save
 kivyforge package -p android          # dist/android/<name>-<version>.apk
 kivyforge package -p android -f aab   # dist/android/<name>-<version>.aab, for Google Play
 ```
@@ -370,6 +372,16 @@ code is packed into the APK's asset bundle, so a source edit needs a re-pack:
 `kivyforge run` does that for you every iteration, which is why the Android loop
 goes through `run` rather than a bare relaunch.
 
+On both, `kivyforge run --watch` takes the relaunch out of the loop. It keeps
+going after the launch: each save under `app_dir` is sent to the installed
+debug app, which restarts with your change in a second or two, with no Xcode or
+Gradle build. Saving `pyproject.toml`, the lock, or a file the platform config
+names runs a full build instead. It works on the iOS Simulator, an iPhone or
+iPad, the Android emulator and an Android phone; see
+[Preview changes as you save](https://elliotgarbus.github.io/kivyforge/guides/ios/run/#preview-changes-as-you-save)
+for iOS and
+[the Android equivalent](https://elliotgarbus.github.io/kivyforge/guides/android/run/#preview-changes-as-you-save).
+
 ```mermaid
 flowchart TD
     A["kivyforge init<br/>seed pyproject.toml"] --> B["Edit pyproject.toml<br/>dependencies + app config"]
@@ -430,7 +442,8 @@ behalf. No verb prompts for input, and every verb but `run` accepts `--json`.
 - **`run` is the one verb without `--json`.** It hands your app's own process
   the console directly (stdout/stderr pass through untouched), which is the
   point of the verb; script against `build`/`package` plus `status --json`
-  instead.
+  instead. `run --watch` keeps watching until Ctrl-C and never returns on
+  its own.
 
 ## Development
 
