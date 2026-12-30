@@ -49,7 +49,28 @@ If you already build Kivy with another Python, for example the one in your
 Kivy development environment, you can set the target's `version` to a release
 of that Python instead.
 
+## Use a nightly wheel
+
+If the change you want is already on Kivy's `master` branch, you don't need to
+build anything. Kivy publishes wheels of `master` every night:
+
+- **Windows**: <https://kivy.org/downloads/ci/win/kivy/>
+- **macOS**: <https://kivy.org/downloads/ci/osx/kivy/>
+- **Linux**: <https://kivy.org/downloads/ci/linux/kivy/>
+
+Download the wheel for the target's Python into your app's `wheels/` directory,
+then go to [Lock and package the app](#lock-and-package-the-app). Take the file
+without a date in its name, such as
+`kivy-3.0.0.dev0-cp313-cp313-win_amd64.whl`. `lock` doesn't accept the dated
+copies, such as `kivy-3.0.0.dev0.20261230.8f8be2a-cp313-cp313-win_amd64.whl`,
+because that isn't a valid version. The undated file is replaced every night, so
+keep the one you locked.
+
 ## Build the wheel
+
+For Kivy 3 on Windows, follow
+[Build a Kivy 3 wheel on Windows](#build-a-kivy-3-wheel-on-windows) instead of
+step 2.
 
 1. Make a clean worktree of the commit you want to test:
 
@@ -106,6 +127,61 @@ of that Python instead.
     ```bash
     git -C PATH_TO_KIVY worktree remove PATH_TO_WORKTREE
     ```
+
+### Build a Kivy 3 wheel on Windows
+
+Kivy 3's Windows wheels include SDL3 and ANGLE, so you build those first and
+then copy SDL3 into the wheel with
+[delvewheel](https://github.com/adang1345/delvewheel). This applies to Kivy
+commits from 26 December 2026 on
+([kivy/kivy#9708](https://github.com/kivy/kivy/pull/9708)).
+
+You need Visual Studio's C++ workload, CMake, and Git for Windows. Put the
+worktree in a folder with a short path, such as `C:\kivy-build`. The dependencies
+have long file names, and in a path of more than about 50 characters the build
+fails with `Filename too long`.
+
+1. Open **x64 Native Tools Command Prompt for VS**, run `powershell`, and go to
+   the worktree. Install the build tools, and build Kivy's dependencies:
+
+    ```powershell
+    py -3.13 -m venv .venv-build
+    $env:PATH = "$PWD\.venv-build\Scripts;$env:PATH"
+    python -m pip install meson ninja delvewheel
+    & "C:\Program Files\Git\bin\bash.exe" tools/build_windows_dependencies.sh
+    ```
+
+    This takes several minutes and creates `kivy-dependencies`. You can use the
+    same folder for later builds until Kivy changes its dependencies.
+
+    !!! warning
+        If the script stops with an error, fix it before you go on. Kivy also
+        builds with an incomplete folder, but then the packaged app can't open
+        a window. When the script succeeds, `kivy-dependencies\dist` has an
+        `angle` folder, and its `bin` folder has `SDL3.dll`, `SDL3_image.dll`,
+        `SDL3_mixer.dll`, and `SDL3_ttf.dll`.
+
+2. Build the wheel:
+
+    ```powershell
+    $env:KIVY_DEPS_ROOT = "$PWD\kivy-dependencies"
+    python -m pip wheel . --no-deps --wheel-dir raw
+    ```
+
+3. Copy SDL3 into the wheel:
+
+    ```powershell
+    $crt = (Get-Item "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT").FullName
+    $raw = (Get-Item raw\kivy-*.whl).FullName
+    python -m delvewheel repair --add-path "$crt;$env:KIVY_DEPS_ROOT\dist\bin" --no-mangle SDL3.dll -w PATH_TO_APP\wheels $raw
+    ```
+
+    Don't skip this step. The wheel in `raw` loads SDL3 from
+    `kivy-dependencies`, so an app packaged with it runs on your machine and
+    fails on every other one.
+
+4. Continue with step 3 of [Build the wheel](#build-the-wheel), to check the
+   filename.
 
 ## Lock and package the app
 

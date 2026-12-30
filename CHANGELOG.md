@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+### Docs: Kivy 3's self-contained Windows wheels
+
+- **Docs:** [Package your app with a Kivy development build](docs/guides/guides/cross-platform/kivy-dev-build.md)
+  has new steps for building a Kivy 3 wheel on Windows. Since
+  [kivy/kivy#9708](https://github.com/kivy/kivy/pull/9708), plain `pip wheel`
+  needs Kivy's dependencies built first, and the wheel has to go through
+  delvewheel. Without that, the packaged app runs only on the machine that built
+  the wheel. The page also covers Kivy's nightly wheels.
+- The Windows design docs describe the new wheels. Bundles built from them need
+  no change in kivyforge.
+
 ## [v0.1.4](https://github.com/ElliotGarbus/kivyforge/tree/v0.1.4) - 2026-12-06
 
 ### Android: live preview with `run --watch`

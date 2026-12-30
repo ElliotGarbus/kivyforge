@@ -26,9 +26,11 @@ is native arm64 for startup/throughput/battery.
 
 ## The gating prerequisite (outside kivyforge's control)
 
-**The Kivy wheel ecosystem must publish `win_arm64` wheels.** As of this writing,
-`kivy`, `kivy_deps.sdl2`, `kivy_deps.glew`, `kivy_deps.angle`, and
-`kivy_deps.gstreamer` publish **`win_amd64` wheels only**. kivyforge locks
+**Kivy must publish `win_arm64` wheels.** As of this writing it publishes
+**`win_amd64` wheels only**. For Kivy 3 that is the only wheel missing on Kivy's
+side, because its Windows wheels include SDL3 and ANGLE. Kivy 2.x would also need
+`win_arm64` wheels of `kivy_deps.sdl2`, `kivy_deps.glew` and `kivy_deps.angle`.
+kivyforge locks
 reproducibly from pinned wheels (URL + SHA-256), so without upstream `win_arm64`
 wheels there is nothing to lock for an arm64 Kivy app — this is the real blocker,
 and it is upstream, not here.
@@ -37,8 +39,8 @@ and it is upstream, not here.
 - A compiled dependency with no `win_arm64` wheel cannot be locked (the same rule
   as amd64 today; see `coverage_error` in `lock/profile.py`).
 - **Action before starting:** confirm the current Kivy release publishes
-  `win_arm64` wheels for Kivy + all `kivy_deps.*` the target apps use. Everything
-  below is gated on that.
+  `win_arm64` wheels, and so do the compiled packages the target apps use (such
+  as `pywin32`). Everything below is gated on that.
 
 ## Change inventory (by area)
 
@@ -209,7 +211,7 @@ would iterate the configured archs.
 
 ## Rollout / phasing
 
-1. **Gate:** upstream Kivy + `kivy_deps.*` `win_arm64` wheels exist.
+1. **Gate:** upstream Kivy 3 `win_arm64` wheels exist.
 2. Land the small, pure-data changes: config arch set (§1), wheel tag (§2),
    runtime triple (§3). (petools §4 is already done.)
 3. **Pin `msvcp140.dll` as a per-arch, SHA-256-verified artifact and retire the
