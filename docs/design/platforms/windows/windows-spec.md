@@ -13,9 +13,11 @@ Windows DLL discovery.
 > **Status: implemented.** The Windows backend ships
 > (`kivyforge {lock,build,run,package,doctor} -p windows`); this spec now tracks
 > the shipped design. The **v1 baseline is public Kivy 2.3.1 / SDL2** (`kivy_deps.sdl2`
-> et al.), because Kivy 3.0 has no public desktop wheels yet; the design keeps
-> wheel staging and the bootstrap **generic over `share/*/bin`** so the SDL3 /
-> Kivy 3 path is purely additive when a wheel ships. Decisions here were settled
+> et al.), because Kivy 3.0 isn't released yet; the design keeps
+> wheel staging and the bootstrap **generic over `share/*/bin`**. Kivy 3's
+> Windows wheels need no such folder: they are
+> [self-contained](#kivy-3-self-contained-wheels), and a bundle built from one
+> works without backend changes. Decisions here were settled
 > against Kivy source (2.3.1 and 3.0), python-build-standalone's Windows builds,
 > and the prior art in distlib / Briefcase / PyInstaller (see the
 > [bootloader](bootloader-windows.md) and [signing](signing-windows.md)
@@ -274,10 +276,11 @@ Windows wheels use the **`win_amd64`** platform tag — a single stable tag with
 no macOS-version or manylinux-ladder dimension, so resolution is the simplest
 of the desktop family: each compiled dependency must resolve a `win_amd64`
 wheel (or `py3-none-any`); a miss is the usual fail-fast at lock time naming
-the package. **`kivy_deps.*` packages resolve as ordinary wheels** — Kivy's
-own `win_amd64` wheel declares them (e.g. `kivy_deps.sdl2` / `kivy_deps.sdl3`) as conditional
+the package. **`kivy_deps.*` packages resolve as ordinary wheels** — Kivy 2.x's
+own `win_amd64` wheel declares them (e.g. `kivy_deps.sdl2`) as conditional
 dependencies, so they appear in `[[packages]]` with URL + SHA-256 pins like
 everything else; the backend needs no special knowledge of them at lock time.
+Kivy 3 declares none, so none are locked.
 Where they land at *build* time is the critical part (next section).
 
 Declared `[tool.kivy.windows.native.binaries]` entries are pinned in a
@@ -302,7 +305,7 @@ build/windows/MyApp/
     ├── python3xx.dll, vcruntime140.dll, ...
     ├── DLLs/  Lib/                 ← stdlib
     ├── Lib/site-packages/          ← installed wheels (wheel-scheme installer, see below)
-    └── share/sdl2/bin/             ← SDL2.dll + codec DLLs (kivy_deps.sdl2; share/sdl3/bin on Kivy 3)
+    └── share/sdl2/bin/             ← SDL2.dll + codec DLLs (kivy_deps.sdl2; absent on Kivy 3)
 ```
 
 The layout convention (`<bundle>\python\`, `<bundle>\app\`, `<bundle>\bin\`,
@@ -310,25 +313,44 @@ the fixed bootstrap name) is **frozen by design**: it is what lets one
 prebuilt bootloader binary serve every app with no per-app compilation (see
 the [bootloader doc](bootloader-windows.md#prebuilt-and-vendored-not-compiled-on-demand)).
 
-### What Kivy actually does (Kivy source; SDL2 on v1, SDL3 on Kivy 3)
+### Kivy 3: self-contained wheels
 
-Kivy's Windows binary deps ship in **`kivy_deps.*`** wheels
-(`kivy_deps.sdl2` + `kivy_deps.glew` on the v1 Kivy 2.3.1 baseline;
-`kivy_deps.sdl3` on Kivy 3). They do **not** land in site-packages — the
-wheel's **data scheme** places them under the prefix:
+Since [kivy/kivy#9708](https://github.com/kivy/kivy/pull/9708) (2026-12-26),
+Kivy 3's `win_amd64` wheel carries its own DLLs and declares no `kivy_deps.*`:
+
+| Files in the wheel | How Kivy finds them |
+|---|---|
+| `kivy.libs\`: SDL3, SDL3_image, SDL3_mixer, SDL3_ttf, `msvcp140` | delvewheel's `os.add_dll_directory` call at the top of `kivy/__init__.py` |
+| `kivy\binary_deps\angle\`: `libEGL.dll`, `libGLESv2.dll` | Kivy loads them by absolute path, only for `KIVY_GL_BACKEND=angle_sdl3` |
+| `kivy\binary_deps\licenses\`: the bundled libraries' licenses | not loaded |
+
+All of it is in site-packages and found relative to `kivy`'s own `__file__`, so
+neither condition in the next section matters for these DLLs. The bootstrap's `share\*\bin`
+scan finds nothing in a Kivy 3 bundle, and stays for Kivy 2.x.
+
+An app that still pins `kivy_deps.sdl3` gets its DLLs in `share\sdl3\bin`, and
+the bootstrap registers that folder. Kivy 3 doesn't import the package, logs a
+warning, and loads its own SDL3. Verified in
+[windows-dll-findings.md](../../dev/windows-dll-findings.md#kivy-3-self-contained-wheel).
+
+### What Kivy 2.x does (Kivy source; SDL2)
+
+Kivy 2.x's Windows binary deps ship in **`kivy_deps.*`** wheels
+(`kivy_deps.sdl2` + `kivy_deps.glew` on the v1 Kivy 2.3.1 baseline). They do
+**not** land in site-packages — the wheel's **data scheme** places them under
+the prefix:
 
 ```
-<prefix>\share\<dep>\bin\          (e.g. share\sdl2\bin\ or share\sdl3\bin\)
-    SDL2.dll / SDL3.dll, image/mixer/ttf, + transitive codecs (ogg, vorbis,
-    opus, mpg123, FLAC, ...)
+<prefix>\share\<dep>\bin\          (e.g. share\sdl2\bin\)
+    SDL2.dll, image/mixer/ttf, + transitive codecs (ogg, vorbis, opus,
+    mpg123, FLAC, ...)
 ```
 
-Each `kivy_deps.<dep>/__init__.py` self-registers its directory at import time
-(illustrated with SDL3; SDL2 is identical modulo the name):
+Each `kivy_deps.<dep>/__init__.py` self-registers its directory at import time:
 
 ```python
 for d in [sys.prefix, site.USER_BASE]:
-    p = join(d, 'share', 'sdl3', 'bin')
+    p = join(d, 'share', 'sdl2', 'bin')
     if isdir(p):
         os.environ["PATH"] = p + os.pathsep + os.environ["PATH"]
         if hasattr(os, 'add_dll_directory'):
@@ -379,8 +401,8 @@ to this one module; the shared macOS/Linux unpack is untouched.
 Any other binary dep package follows the identical `share\<name>\bin` +
 self-registering `__init__` convention, so this one layout rule covers them
 uniformly — and the bootstrap's directory discovery is **generic over
-`share\*\bin`**, so SDL2, SDL3, and any future dep are handled without a
-hard-coded name.
+`share\*\bin`**, so SDL2 and any other dep are handled without a hard-coded
+name.
 
 ### The generated bootstrap module
 
@@ -392,7 +414,7 @@ the binary). The bootstrap:
   `SetCurrentProcessExplicitAppUserModelID` (ctypes) *before* any window
   exists, so the taskbar groups under the app;
 - discovers every `python\share\*\bin` directory **generically** (not a
-  hard-coded `sdl3`) and registers each with `os.add_dll_directory` **before**
+  hard-coded `sdl2`) and registers each with `os.add_dll_directory` **before**
   `import kivy` — defense-in-depth that decouples the bundle from Kivy's
   internals. Layout is the real fix (if condition 2 above is unmet, there is
   nothing to discover); this is decoration, kept because it is a few lines and
@@ -432,8 +454,9 @@ the binary). The bootstrap:
   logs `Backend used <glew>` (OpenGL 4.6). Both `kivy_deps.glew` and
   `kivy_deps.angle` are pulled in and staged, so ANGLE
   (`KIVY_GL_BACKEND=angle_sdl2`) is present as a fallback but is not selected by
-  default. On Kivy 3 / SDL3 this may differ (3.0's `setup.py` defaults
-  `use_angle_gl_backend` to darwin/ios only). ANGLE (GLES→D3D11) remains the
+  default. **On Kivy 3 the default is `sdl3`** (desktop GL, loaded by SDL3;
+  GLEW is gone), and ANGLE is in the wheel as `KIVY_GL_BACKEND=angle_sdl3`.
+  ANGLE (GLES→D3D11) remains the
   more robust choice for hostile environments — old drivers, RDP sessions, and
   VMs where raw GL context creation fails with a black screen — so it is worth
   documenting as an opt-in in the FAQ.
@@ -504,7 +527,7 @@ order:
 
 ```
 python\python.exe -c "import sys; print(sys.prefix)"
-python\python.exe -c "import kivy_deps.sdl2 as d; print(d.dep_bins)"    # sdl3 on Kivy 3
+python\python.exe -c "import kivy_deps.sdl2 as d; print(d.dep_bins)"    # Kivy 2.x only
 python\python.exe -c "import kivy; from kivy.core.window import Window; print(Window)"
 ```
 

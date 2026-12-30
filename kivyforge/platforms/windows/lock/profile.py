@@ -3,11 +3,12 @@
 The simplest of the desktop family: Windows has a single stable wheel platform
 tag per arch (``win_amd64`` this phase — ``win32``/``win_arm64`` are out of
 scope), so there is no tag ladder (Linux) and no fat-wheel arch (macOS
-``universal2``). ``kivy_deps.*`` are ordinary wheels — Kivy's ``win_amd64`` wheel
-declares them as conditional dependencies, so they flow through the shared
-resolver with URL + SHA-256 pins with no special-casing. The bundled runtime
-comes from python-build-standalone (``x86_64-pc-windows-msvc``). Everything else
-— resolve/serialize/build orchestration — is the shared core.
+``universal2``). ``kivy_deps.*`` are ordinary wheels — Kivy 2.x's ``win_amd64``
+wheel declares them as conditional dependencies (Kivy 3's needs none), so they
+flow through the shared resolver with URL + SHA-256 pins with no special-casing.
+The bundled runtime comes from python-build-standalone
+(``x86_64-pc-windows-msvc``). Everything else — resolve/serialize/build
+orchestration — is the shared core.
 """
 
 from __future__ import annotations

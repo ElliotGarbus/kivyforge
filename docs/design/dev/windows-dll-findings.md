@@ -103,8 +103,34 @@ also protects the Windows backend:
    **Command 3 passing (a window provider imports) is the green light.** On
    failure, run `Dependencies.exe` / `dumpbin /dependents` on the failing
    `.pyd` / `SDL2.dll` — do not guess.
-4. Repeat against Kivy 3 / SDL3 when a public Windows wheel exists (SDL3 is
-   forward-compat only; there are no public Kivy 3 desktop wheels today).
+4. Repeat against Kivy 3 / SDL3. Done on 2026-12-30: see
+   [Kivy 3: self-contained wheel](#kivy-3-self-contained-wheel).
+
+### Kivy 3: self-contained wheel
+
+**PASS, with no kivyforge change (2026-12-30).** Kivy's nightly wheels from
+2026-12-30 (`3.0.0.dev0`, commit `8f8be2a`), locked through `find_links`. The
+lock has no `kivy_deps.*`, and the bundle has no `python\share`.
+
+The bundles ran through their own launchers on Windows 11 with an NVIDIA GPU,
+with `PATH` cut down to the Windows folders. The test app opened a window, drew
+text, an SVG and an `EffectWidget`, loaded a PNG, played a WAV through SDL3, and
+listed its loaded modules.
+
+| Bundle | `sdl3` (default) | `angle_sdl3` |
+|---|---|---|
+| CPython 3.13.14, `build` | PASS | PASS |
+| CPython 3.14.10, `package` (compiled, sources stripped), moved to another folder | PASS | PASS |
+| CPython 3.13.14, app also pins `kivy_deps.sdl3`, `angle` and `glew` | PASS, warns | PASS, warns |
+| 3.14.10 bundle with `kivy\binary_deps\angle` deleted | PASS | fails, and the error names the missing files |
+
+- **Origins:** every loaded module came from the bundle or from Windows. SDL3 and
+  `msvcp140` came from `kivy.libs`, ANGLE from `kivy\binary_deps\angle`, and
+  `d3dcompiler_47.dll` from `System32`.
+- **Stale `kivy_deps`:** only Kivy's own `SDL3.dll` was loaded, although the
+  bootstrap had registered `share\sdl3\bin` too.
+- **Leaving ANGLE out** is safe for apps that use the default backend.
+- **Not covered:** a VM without Python or the VC++ runtime, and other GPUs.
 
 ### Open questions the spike must answer (drive later phases)
 
