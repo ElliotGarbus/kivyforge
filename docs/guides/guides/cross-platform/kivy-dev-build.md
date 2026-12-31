@@ -138,8 +138,16 @@ commits from 26 December 2026 on
 
 You need Visual Studio's C++ workload, CMake, and Git for Windows. Put the
 worktree in a folder with a short path, such as `C:\kivy-build`. The dependencies
-have long file names, and in a path of more than about 50 characters the build
-fails with `Filename too long`.
+have long file names, so the path of the worktree can be at most 90 characters
+long. In a longer one, the script in step 1 stops and says so.
+
+!!! note
+    Kivy commits from before 31 December 2026
+    ([kivy/kivy#9786](https://github.com/kivy/kivy/pull/9786)) need a path of at
+    most about 50 characters, or the script fails with `Filename too long`. They
+    also build without an error when `kivy-dependencies` is incomplete, but an
+    app packaged with that wheel can't open a window. If you build one of them,
+    make sure the script succeeds before you go on.
 
 1. Open **x64 Native Tools Command Prompt for VS**, run `powershell`, and go to
    the worktree. Install the build tools, and build Kivy's dependencies:
@@ -154,19 +162,15 @@ fails with `Filename too long`.
     This takes several minutes and creates `kivy-dependencies`. You can use the
     same folder for later builds until Kivy changes its dependencies.
 
-    !!! warning
-        If the script stops with an error, fix it before you go on. Kivy also
-        builds with an incomplete folder, but then the packaged app can't open
-        a window. When the script succeeds, `kivy-dependencies\dist` has an
-        `angle` folder, and its `bin` folder has `SDL3.dll`, `SDL3_image.dll`,
-        `SDL3_mixer.dll`, and `SDL3_ttf.dll`.
-
 2. Build the wheel:
 
     ```powershell
     $env:KIVY_DEPS_ROOT = "$PWD\kivy-dependencies"
     python -m pip wheel . --no-deps --wheel-dir raw
     ```
+
+    If files are missing from `kivy-dependencies`, the build stops and lists
+    them. Run the script from step 1 again and look for its first error.
 
 3. Copy SDL3 into the wheel:
 
