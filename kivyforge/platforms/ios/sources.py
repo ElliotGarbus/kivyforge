@@ -4,7 +4,7 @@ Generated source layout in <app>-ios/:
   main.m                  — trivial entry point; calls kivyforge_main()
   kivyforge_bootstrap.h    — bootstrap public header
   kivyforge_bootstrap.m    — SDL3 lifecycle for Kivy; no-SDL path is a smoke-test scaffold
-  main_config.h           — per-project defines (entry point, py version)
+  main_config.h           — per-project defines (entry point, py version, fullscreen)
   kivyforge_native_modules.h — inittab for package-contributed native modules
 
 Mobile window/display geometry (DPI, scale, safe area, keyboard height) is no
@@ -45,7 +45,7 @@ def main_m_source() -> str:
 
 
 def render_main_config_h(config: Config, *, python_version: str | None = None) -> str:
-    """Fill the main_config.h template with APP_DIR / ENTRY_POINT / py version.
+    """Fill the main_config.h template with the per-project values.
 
     ``app/`` is the symlink name inside ``<app>-ios/`` (always ``app``), so
     APP_DIR is the bundle-relative folder name, not the user's ``app_dir`` path.
@@ -58,11 +58,13 @@ def render_main_config_h(config: Config, *, python_version: str | None = None) -
     major_minor = ".".join(version.split(".")[:2])
     template = (_TEMPLATES / "main_config.h.in").read_text(encoding="utf-8")
     launcher = entry_launcher.launcher_source(config.kivy) or ""
+    fullscreen = bool(config.ios and config.ios.fullscreen)
     return (
         template.replace("@APP_DIR@", "app")
         .replace("@ENTRY_POINT@", config.kivy.entry_point)
         .replace("@ENTRY_LAUNCHER@", c_string_body(launcher))
         .replace("@PYTHON_MAJOR_MINOR@", major_minor)
+        .replace("@FULLSCREEN@", "1" if fullscreen else "0")
     )
 
 

@@ -301,7 +301,7 @@ kivyforge build ───────────►   ┌───────�
 | `<app>.xcodeproj/project.pbxproj` | pbxproj generator | Yes (idempotent merge) |
 | `<app>.xcodeproj/xcshareddata/...` | static template | One-time |
 | `main.m` | static template | One-time |
-| `main_config.h` | per-build (APP_DIR + ENTRY_POINT defines) | Yes |
+| `main_config.h` | per-build (APP_DIR, ENTRY_POINT, FULLSCREEN and related defines) | Yes |
 | `<app>-Info.plist` | template + `[project]` + `[tool.kivy.ios]` + `[tool.kivy.ios.info_plist]` | Yes (regenerated) |
 | `<app>.entitlements` | template + `[tool.kivy.ios.entitlements]` | Yes (regenerated) |
 | `PrivacyInfo.xcprivacy` | generated minimal stub, or copy of `[tool.kivy.ios.privacy_manifest].source` | Yes (regenerated) |

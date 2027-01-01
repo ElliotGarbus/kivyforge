@@ -58,6 +58,7 @@ typedef struct {
     const char *entry_launcher;
     const char *app_dir;
     const char *python_ver;
+    int         fullscreen;
 } _BootstrapArgs;
 
 static _BootstrapArgs _g_args;
@@ -204,6 +205,10 @@ static void _run_python(void) {
     setenv("PYTHONHOME", [pythonHome UTF8String], 1);
     /* sys.platform == "ios" triggers Kivy's iOS code paths. */
     setenv("KIVY_BUILD", "ios", 1);
+    /* On iOS, Kivy takes fullscreen at launch from this variable, not from its
+     * graphics.fullscreen setting. Always set, so the app does not depend on
+     * what the installed Kivy does when it is missing. */
+    setenv("IOS_IS_WINDOWED", _g_args.fullscreen ? "False" : "True", 1);
 
     NSString *stdlib   = [pythonHome stringByAppendingPathComponent:
                               [@"lib/python" stringByAppendingString:pyVer]];
@@ -275,12 +280,14 @@ int kivyforge_main(
     const char *entry_module,
     const char *entry_launcher,
     const char *app_dir,
-    const char *python_ver)
+    const char *python_ver,
+    int         fullscreen)
 {
     _g_args.entry_module   = entry_module;
     _g_args.entry_launcher = entry_launcher;
     _g_args.app_dir        = app_dir;
     _g_args.python_ver     = python_ver;
+    _g_args.fullscreen     = fullscreen;
     return SDL_RunApp(argc, argv, _sdl_callback, NULL);
 }
 
@@ -305,7 +312,8 @@ int kivyforge_main(
     const char *entry_module,
     const char *entry_launcher,
     const char *app_dir,
-    const char *python_ver)
+    const char *python_ver,
+    int         fullscreen)
 {
     (void)argc;
     (void)argv;
@@ -313,6 +321,7 @@ int kivyforge_main(
     _g_args.entry_launcher = entry_launcher;
     _g_args.app_dir        = app_dir;
     _g_args.python_ver     = python_ver;
+    _g_args.fullscreen     = fullscreen;
     @autoreleasepool { _run_python(); }
     return 0;
 }

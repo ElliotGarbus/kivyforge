@@ -105,6 +105,20 @@ class TestInfoPlist:
         plist = build_info_plist(cfg)
         assert plist["UILaunchStoryboardName"] == "LaunchScreen"
 
+    def test_status_bar_left_alone_by_default(self, config):
+        assert "UIStatusBarHidden" not in build_info_plist(config)
+
+    def test_fullscreen_hides_the_status_bar_at_launch(self, make_config):
+        cfg = make_config(ios="fullscreen = true")
+        assert build_info_plist(cfg)["UIStatusBarHidden"] is True
+
+    def test_user_status_bar_key_wins_over_fullscreen(self, make_config):
+        cfg = make_config(
+            "\n[tool.kivy.ios.info_plist]\nUIStatusBarHidden = false",
+            ios="fullscreen = true",
+        )
+        assert build_info_plist(cfg)["UIStatusBarHidden"] is False
+
     def test_info_plist_merge_user_keys(self, make_config):
         cfg = make_config(
             '\n[tool.kivy.ios.info_plist]\nNSCameraUsageDescription = "scan QR"'
@@ -180,6 +194,28 @@ class TestMainConfigHeader:
         header = render_main_config_h(cfg)
         assert 'ENTRY_POINT        "pkg.start"' in header
         assert 'PYTHON_MAJOR_MINOR "3.14"' in header
+
+    @pytest.mark.parametrize(
+        "line, value",
+        [("", "0"), ("fullscreen = false", "0"), ("fullscreen = true", "1")],
+    )
+    def test_fullscreen(self, make_config, line, value):
+        header = render_main_config_h(make_config(ios=line))
+        assert f"#define FULLSCREEN         {value}\n" in header
+
+    def test_fullscreen_reaches_kivy_before_python_starts(self, config, tmp_path):
+        """Kivy reads IOS_IS_WINDOWED when it creates the window, and what it
+        does when the variable is missing depends on the Kivy version, so the
+        bootstrap must always set it."""
+        main_m, _ = write_sources(config, tmp_path)
+        assert "FULLSCREEN);" in main_m.read_text()
+        bootstrap = (tmp_path / "kivyforge_bootstrap.m").read_text()
+        # Both kivyforge_main variants (SDL and no-SDL) store it.
+        assert bootstrap.count("_g_args.fullscreen     = fullscreen;") == 2
+        line = 'setenv("IOS_IS_WINDOWED", _g_args.fullscreen ? "False" : "True", 1);'
+        assert bootstrap.index(line) < bootstrap.index(
+            "Py_InitializeFromConfig(&config)"
+        )
 
 
 class TestNativeModulesHeader:

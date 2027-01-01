@@ -95,6 +95,7 @@ IOS: dict[str, Spec] = {
     "build": None,
     "deployment_target": None,
     "simulator_archs": None,
+    "fullscreen": None,
     "python": {"version": None, "build_settings": _TRI_STATE_BUILD_SETTINGS},
     "icons": _ICONS,
     "splash": {"source": None, "background": None},

@@ -9,7 +9,7 @@ import pytest
 from kivyforge.config import load_config_from_text
 
 
-def _cfg(extra: str = "") -> str:
+def _cfg(extra: str = "", ios: str = "") -> str:
     return textwrap.dedent(
         f"""
         [project]
@@ -28,6 +28,7 @@ def _cfg(extra: str = "") -> str:
         bundle_id = "org.kivy.touchtracer"
         build = 7
         deployment_target = "16.0"
+        {ios}
 
         [tool.kivy.ios.python]
         version = "3.15.0"
@@ -47,7 +48,8 @@ def config():
 
 @pytest.fixture
 def make_config():
-    return lambda extra="": load_config_from_text(_cfg(extra))
+    """``extra`` is appended; ``ios`` goes inside ``[tool.kivy.ios]``."""
+    return lambda extra="", ios="": load_config_from_text(_cfg(extra, ios))
 
 
 @pytest.fixture

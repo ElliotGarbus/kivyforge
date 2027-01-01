@@ -1106,6 +1106,13 @@ def _parse_ios(
 
     simulator_archs = _parse_simulator_archs(ios, finder)
 
+    fullscreen = _require_bool(
+        ios.get("fullscreen", False),
+        key_path="tool.kivy.ios.fullscreen",
+        field="fullscreen",
+        finder=finder,
+    )
+
     extra_index_urls = ios.get("extra_index_urls", [])
     if not isinstance(extra_index_urls, list) or not all(
         isinstance(u, str) for u in extra_index_urls
@@ -1151,6 +1158,7 @@ def _parse_ios(
         build=build,
         deployment_target=deployment_target,
         simulator_archs=simulator_archs,
+        fullscreen=fullscreen,
         extra_index_urls=tuple(extra_index_urls),
         find_links=tuple(find_links),
         exclude=tuple(exclude),

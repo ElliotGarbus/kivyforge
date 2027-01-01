@@ -93,6 +93,21 @@ full key list, see the [iOS overlay reference](../../reference/pyproject/ios.md)
 :   Dependencies to drop from the resolve, such as packages Kivy declares but
     your app does not use.
 
+`fullscreen`
+:   Set `fullscreen = true` to start your app with the status bar hidden. It
+    defaults to `false`. Kivy's own `graphics.fullscreen` setting has no effect
+    at launch on iOS. To show or hide the bar while your app runs, set
+    `Window.fullscreen` to `False` or `True`.
+
+    If your app rotates, also set `Window.fullscreen = True` when it starts.
+    Without [kivy/kivy#9819](https://github.com/kivy/kivy/pull/9819), Kivy shows
+    the bar again after the first rotation.
+
+    kivy-ios hides the status bar by default, so set `fullscreen` explicitly
+    when you migrate an app that relied on that. Fullscreen does not remove the
+    notch or the Dynamic Island, so keep padding your layout by the
+    [safe area](../cross-platform/mobile-geometry.md).
+
 ## Declare permissions
 
 An app that uses the camera, the microphone, location, or another protected
