@@ -8,7 +8,8 @@
   bar hidden, the counterpart of `[tool.kivy.android].fullscreen`. An app that
   rotates also needs `Window.fullscreen = True` at start-up until Kivy includes
   [kivy/kivy#9819](https://github.com/kivy/kivy/pull/9819); without it, the bar
-  comes back after the first rotation.
+  comes back after the first rotation. That covers every app that runs on an
+  iPad, where even a portrait-only app rotates.
 - **Changed:** every iOS app now gets the `IOS_IS_WINDOWED` environment variable
   that Kivy reads when it creates its window: `True` by default, `False` with
   `fullscreen = true`. kivyforge did not set it before, which left the status

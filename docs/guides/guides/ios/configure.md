@@ -99,9 +99,12 @@ full key list, see the [iOS overlay reference](../../reference/pyproject/ios.md)
     at launch on iOS. To show or hide the bar while your app runs, set
     `Window.fullscreen` to `False` or `True`.
 
-    If your app rotates, also set `Window.fullscreen = True` when it starts.
-    Without [kivy/kivy#9819](https://github.com/kivy/kivy/pull/9819), Kivy shows
-    the bar again after the first rotation.
+    If your app rotates or runs on an iPad, also set `Window.fullscreen = True`
+    when it starts. Without
+    [kivy/kivy#9819](https://github.com/kivy/kivy/pull/9819), Kivy shows the bar
+    again after the first rotation. On an iPad every app rotates, even with
+    `orientation = ["portrait"]`, because Apple requires iPad apps to support all
+    four orientations.
 
     kivy-ios hides the status bar by default, so set `fullscreen` explicitly
     when you migrate an app that relied on that. Fullscreen does not remove the
