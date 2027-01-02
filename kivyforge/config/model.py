@@ -558,6 +558,7 @@ class IosConfig:
     build: int = 1
     deployment_target: str = DEFAULT_DEPLOYMENT_TARGET
     simulator_archs: tuple[str, ...] = DEFAULT_SIMULATOR_ARCHS
+    fullscreen: bool = False
     extra_index_urls: tuple[str, ...] = ()
     find_links: tuple[str, ...] = ()
     #: The named indexes this target may use (#86): every non-explicit

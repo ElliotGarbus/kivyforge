@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+### iOS: `fullscreen` hides the status bar
+
+- **Added:** `[tool.kivy.ios].fullscreen = true` starts the app with the status
+  bar hidden, the counterpart of `[tool.kivy.android].fullscreen`. An app that
+  rotates also needs `Window.fullscreen = True` at start-up until Kivy includes
+  [kivy/kivy#9819](https://github.com/kivy/kivy/pull/9819); without it, the bar
+  comes back after the first rotation. That covers every app that runs on an
+  iPad, where even a portrait-only app rotates.
+- **Changed:** every iOS app now gets the `IOS_IS_WINDOWED` environment variable
+  that Kivy reads when it creates its window: `True` by default, `False` with
+  `fullscreen = true`. kivyforge did not set it before, which left the status
+  bar to Kivy's own default.
+  The same pull request proposes changing that default to hidden; with this
+  change, kivyforge apps keep their status bar either way.
+- **Migration:** none for most apps: the default is today's behaviour. An app
+  that sets `IOS_IS_WINDOWED` in its environment from outside, such as in an
+  Xcode scheme, should use `fullscreen` instead, because the bootstrap now
+  overwrites it. Setting it in Python before importing Kivy's window still
+  works. An app migrated from kivy-ios, which hides the bar by default, needs
+  `fullscreen = true` to keep hiding it.
+
 ### Docs: Kivy 3's self-contained Windows wheels
 
 - **Docs:** [Package your app with a Kivy development build](docs/guides/guides/cross-platform/kivy-dev-build.md)

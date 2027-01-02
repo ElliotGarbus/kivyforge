@@ -74,6 +74,11 @@ def build_info_plist(config: Config) -> dict:
     if launch_screen_needed(config):
         plist["UILaunchStoryboardName"] = "LaunchScreen"
 
+    if ios.fullscreen:
+        # Covers launch only. Once SDL's view controller is up, it decides
+        # whether the status bar shows (see IOS_IS_WINDOWED in the bootstrap).
+        plist["UIStatusBarHidden"] = True
+
     # Merge user-supplied keys; managed keys were already rejected at config
     # load, but guard here too so the generator is safe in isolation.
     for key, value in ios.info_plist.items():

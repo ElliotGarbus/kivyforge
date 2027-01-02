@@ -148,13 +148,17 @@ You need a Mac to build for iOS.
 3. Fill in `[tool.kivy]` and `[tool.kivy.ios]`. See
    [Configure your iOS app](../ios/configure.md).
 
-4. Lock the dependencies:
+4. Check `fullscreen`. A kivy-ios app starts with the status bar hidden unless
+   its `main.m` sets `IOS_IS_WINDOWED=True`, but kivyforge shows the status bar
+   unless you set `fullscreen = true` in `[tool.kivy.ios]`.
+
+5. Lock the dependencies:
 
     ```bash
     kivyforge lock -p ios
     ```
 
-5. [Build and run the app on the simulator](../ios/run.md).
+6. [Build and run the app on the simulator](../ios/run.md).
 
 ## Add desktop targets
 

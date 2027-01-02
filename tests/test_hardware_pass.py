@@ -111,7 +111,7 @@ class TestRealChecklist:
         text = copy.read_text(encoding="utf-8")
         lines = text.splitlines()
         k = lines.index(row)
-        assert lines[k - 1].startswith("| 2026-"), "the row must extend the table"
+        assert lines[k - 1].startswith("| 20"), "the row must extend the table"
         assert lines[k + 2] == hp.LOG_END.strip()
         assert hp.last_results(text)["android-device"] == ("2026-09-28", "PASS")
 

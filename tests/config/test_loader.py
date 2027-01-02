@@ -679,6 +679,22 @@ class TestSimulatorArchs:
             load(self._BASE + "simulator_archs=[1,2]\n")
 
 
+class TestIosFullscreen:
+    _BASE = TestSimulatorArchs._BASE
+
+    def test_defaults_to_false(self):
+        assert load(self._BASE).ios_required.fullscreen is False
+
+    def test_true(self):
+        cfg = load(self._BASE + "fullscreen = true\n")
+        assert cfg.ios_required.fullscreen is True
+
+    def test_string_rejected(self):
+        # bool("false") is True: a string must not silently enable it.
+        with pytest.raises(ConfigError, match="fullscreen.*boolean"):
+            load(self._BASE + 'fullscreen = "false"\n')
+
+
 # A minimal valid project whose [tool.kivy.ios] body can be extended by tests.
 # python is inline so appended bare keys still bind to [tool.kivy.ios].
 _VALID_IOS = (

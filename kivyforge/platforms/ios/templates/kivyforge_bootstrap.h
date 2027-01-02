@@ -28,6 +28,8 @@
  *                      calls a module:function entry point.
  * @param app_dir       Bundle-relative name of the app directory ("app").
  * @param python_ver    Python major.minor version string (e.g. "3.15").
+ * @param fullscreen    Non-zero to start with the status bar hidden
+ *                      ([tool.kivy.ios].fullscreen).
  * @return              Exit status.
  */
 int kivyforge_main(
@@ -36,7 +38,8 @@ int kivyforge_main(
     const char *entry_module,
     const char *entry_launcher,
     const char *app_dir,
-    const char *python_ver
+    const char *python_ver,
+    int         fullscreen
 );
 
 #endif /* KIVYFORGE_BOOTSTRAP_H */
